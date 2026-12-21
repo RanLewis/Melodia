@@ -38,6 +38,7 @@ import com.lin0721.linmusic.core.player.equalizer.EqualizerRepository
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureDispatcher
 import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
+import com.lin0721.linmusic.core.apiintercept.BackendReporter
 import com.lin0721.linmusic.core.preferences.PreferencesStores
 import com.lin0721.linmusic.core.preferences.SettingsPreferences
 import com.lin0721.linmusic.core.source.AudioSourceProvider
@@ -242,11 +243,13 @@ val desktopPlatformModule = module {
     single { LanLinkDesktopHost(get(), get(), get(), get(), ::desktopDeviceDisplayName) }
     single<ScriptSandboxFactory> { GraalScriptSandboxFactory() }
     single { ApiCapturePreferences(store(PreferencesStores.API_CAPTURE)) }
+    single { BackendReporter(get(), get()) }
     single {
         ApiCaptureDispatcher(
             preferences = get(),
             sandboxFactory = get<ScriptSandboxFactory>(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            reporter = get(),
             json = get()
         )
     }

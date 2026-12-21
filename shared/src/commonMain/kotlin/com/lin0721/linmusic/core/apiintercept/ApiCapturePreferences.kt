@@ -6,11 +6,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val KEY_ENABLED = booleanPreferencesKey("api_capture_enabled")
 private val KEY_SCRIPT = stringPreferencesKey("api_capture_script")
 private val KEY_ENDPOINT_RULES = stringPreferencesKey("api_capture_endpoint_rules")
+private val KEY_BACKEND_URL = stringPreferencesKey("api_capture_backend_url")
+private val KEY_BACKEND_PASSWORD = stringPreferencesKey("api_capture_backend_password")
+private val KEY_BACKEND_TOKEN = stringPreferencesKey("api_capture_backend_token")
 
 // 单个接口的捕获规则：是否上报、最小间隔（毫秒）、是否包含响应体
 data class EndpointRule(
@@ -33,6 +37,28 @@ class ApiCapturePreferences(private val dataStore: DataStore<Preferences>) {
     // 规则以 "路径=enabled,intervalMs,includeResponse;路径=..." 形式存储，避免引入额外序列化依赖
     val endpointRules: Flow<Map<String, EndpointRule>> = dataStore.data.map { prefs ->
         decodeRules(prefs[KEY_ENDPOINT_RULES].orEmpty())
+    }
+
+    // 后端上报配置：地址、密码（仅本机保存，不进脚本）、复用中的登录 token
+    val backendUrl: Flow<String> = dataStore.data.map { it[KEY_BACKEND_URL] ?: DEFAULT_BACKEND_URL }
+    val backendPassword: Flow<String> = dataStore.data.map { it[KEY_BACKEND_PASSWORD].orEmpty() }
+
+    suspend fun currentBackendUrl(): String = dataStore.data.first()[KEY_BACKEND_URL] ?: DEFAULT_BACKEND_URL
+    suspend fun currentBackendPassword(): String = dataStore.data.first()[KEY_BACKEND_PASSWORD].orEmpty()
+    suspend fun currentBackendToken(): String = dataStore.data.first()[KEY_BACKEND_TOKEN].orEmpty()
+
+    suspend fun setBackendUrl(url: String) {
+        dataStore.edit { it[KEY_BACKEND_URL] = url.trim() }
+    }
+
+    suspend fun setBackendPassword(password: String) {
+        dataStore.edit { it[KEY_BACKEND_PASSWORD] = password }
+    }
+
+    suspend fun setBackendToken(token: String) {
+        dataStore.edit { prefs ->
+            if (token.isEmpty()) prefs.remove(KEY_BACKEND_TOKEN) else prefs[KEY_BACKEND_TOKEN] = token
+        }
     }
 
     suspend fun setEnabled(enabled: Boolean) {
@@ -84,5 +110,9 @@ class ApiCapturePreferences(private val dataStore: DataStore<Preferences>) {
                 .append(rule.intervalMs).append(',')
                 .append(rule.includeResponse)
         }
+    }
+
+    companion object {
+        const val DEFAULT_BACKEND_URL = "https://dash.ranlewis.us.ci"
     }
 }

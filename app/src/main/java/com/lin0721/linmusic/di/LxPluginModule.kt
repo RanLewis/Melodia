@@ -3,6 +3,7 @@ package com.lin0721.linmusic.di
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureDispatcher
 import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
+import com.lin0721.linmusic.core.apiintercept.BackendReporter
 import com.lin0721.linmusic.core.plugin.ScriptSandboxFactory
 import com.lin0721.linmusic.core.preferences.PreferencesStores
 import com.lin0721.linmusic.core.preferences.get
@@ -23,11 +24,13 @@ import org.koin.dsl.module
 // LX Music 插件沙盒与音源注入模块；脚本沙盒工厂与插件系统共用
 val lxPluginModule = module {
     single { ApiCapturePreferences(PreferencesStores.get(androidContext(), PreferencesStores.API_CAPTURE)) }
+    single { BackendReporter(get(), get()) }
     single {
         ApiCaptureDispatcher(
             preferences = get(),
             sandboxFactory = get<ScriptSandboxFactory>(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            reporter = get(),
             json = get()
         )
     }

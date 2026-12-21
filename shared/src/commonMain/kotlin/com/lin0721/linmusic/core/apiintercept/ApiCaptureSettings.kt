@@ -22,6 +22,8 @@ class ApiCaptureSettings(
 
     val enabled = preferences.enabled.asUi(false)
     val script = preferences.script.asUi("")
+    val backendUrl = preferences.backendUrl.asUi(ApiCapturePreferences.DEFAULT_BACKEND_URL)
+    val backendPassword = preferences.backendPassword.asUi("")
     val endpointRules = preferences.endpointRules.asUi(emptyMap<String, EndpointRule>())
     val seenPaths = dispatcher.seenPaths.asUi(emptySet<String>())
     val status = dispatcher.status.asUi("未启用")
@@ -32,6 +34,14 @@ class ApiCaptureSettings(
 
     fun setScript(value: String) {
         scope.launch { preferences.setScript(value) }
+    }
+
+    fun setBackendUrl(value: String) {
+        scope.launch { preferences.setBackendUrl(value) }
+    }
+
+    fun setBackendPassword(value: String) {
+        scope.launch { preferences.setBackendPassword(value) }
     }
 
     fun setEndpointRule(path: String, rule: EndpointRule) {

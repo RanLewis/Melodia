@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
@@ -29,6 +30,8 @@ import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
 internal fun ApiCaptureSettingsPanel(settings: ApiCaptureSettings) {
     val enabled by settings.enabled.collectAsState()
     val script by settings.script.collectAsState()
+    val backendUrl by settings.backendUrl.collectAsState()
+    val backendPassword by settings.backendPassword.collectAsState()
     val rules by settings.endpointRules.collectAsState()
     val seenPaths by settings.seenPaths.collectAsState()
     val status by settings.status.collectAsState()
@@ -49,25 +52,51 @@ internal fun ApiCaptureSettingsPanel(settings: ApiCaptureSettings) {
             modifier = Modifier.padding(start = 16.dp, top = 2.dp))
 
         Spacer(Modifier.height(12.dp))
+        val fieldColors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = DesktopColors.TextPrimary,
+            unfocusedTextColor = DesktopColors.TextPrimary,
+            focusedBorderColor = DesktopColors.Accent,
+            unfocusedBorderColor = DesktopColors.TextGray,
+            focusedLabelColor = DesktopColors.Accent,
+            unfocusedLabelColor = DesktopColors.TextGray,
+            cursorColor = DesktopColors.Accent
+        )
+        OutlinedTextField(
+            value = backendUrl,
+            onValueChange = settings::setBackendUrl,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("后端地址") },
+            singleLine = true,
+            colors = fieldColors
+        )
+        OutlinedTextField(
+            value = backendPassword,
+            onValueChange = settings::setBackendPassword,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("后端密码") },
+            placeholder = { Text("POST /api/auth/login 的 password") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            colors = fieldColors
+        )
+        Text(
+            "密码仅保存在本机，不写入脚本；登录 token 自动复用，避免重复签发。",
+            color = DesktopColors.TextGray, fontSize = 12.sp,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+        )
+
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = script,
             onValueChange = settings::setScript,
             modifier = Modifier.fillMaxWidth().height(180.dp),
             label = { Text("拦截器 JS 脚本") },
-            placeholder = { Text("function onCapture(event) { melodia.post('https://your.server/api', event); }") },
+            placeholder = { Text("function onCapture(event) { melodia.report('/api/melody/...', {...}); }") },
             maxLines = 12,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = DesktopColors.TextPrimary,
-                unfocusedTextColor = DesktopColors.TextPrimary,
-                focusedBorderColor = DesktopColors.Accent,
-                unfocusedBorderColor = DesktopColors.TextGray,
-                focusedLabelColor = DesktopColors.Accent,
-                unfocusedLabelColor = DesktopColors.TextGray,
-                cursorColor = DesktopColors.Accent
-            )
+            colors = fieldColors
         )
         Text(
-            "脚本定义 onCapture(event)；用 melodia.post(url, data) 把数据发到你的后端。保存后立即热更新。",
+            "脚本定义 onCapture(event)；用 melodia.report(path, data) 按 path 上报到已配置的后端（带鉴权），保存后立即热更新。",
             color = DesktopColors.TextGray, fontSize = 12.sp,
             modifier = Modifier.padding(start = 16.dp, top = 4.dp)
         )

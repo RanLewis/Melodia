@@ -41,29 +41,41 @@ private data class CaptureEvent(
     val timestampMs: Long
 )
 
-// 供沙盒脚本调用的宿主桥：脚本通过 melodia.post(url, body) 把处理好的数据发往后端。
+// 供沙盒脚本调用的宿主桥：
+//   · melodia.report(path, body) → 走 BackendReporter，自带登录/token 复用/鉴权头
+//   · melodia.post(url, body)    → 保留原语义，直发任意 http(s) 地址（调试脚本用）
 // 上报使用独立客户端，绝不复用主 OkHttpClient，避免再次触发拦截器造成递归。
 private class CaptureScriptHost(
     private val scope: CoroutineScope,
     private val json: Json,
-    private val http: OkHttpClient
+    private val http: OkHttpClient,
+    private val reporter: BackendReporter
 ) : ScriptHost {
     override fun onMessage(method: String, payload: String) {
-        if (method != "post") return
+        if (method != "post" && method != "report") return
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val obj = json.parseToJsonElement(payload) as? JsonObject ?: return@launch
-                val url = obj["url"]?.jsonPrimitive?.content?.trim().orEmpty()
-                if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) {
-                    AppLogger.w(TAG, "脚本上报地址不是 http(s)，已忽略")
-                    return@launch
-                }
                 val body = obj["body"]?.jsonPrimitive?.content.orEmpty()
-                val request = Request.Builder()
-                    .url(url)
-                    .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .build()
-                http.newCall(request).execute().close()
+                if (method == "report") {
+                    val path = obj["path"]?.jsonPrimitive?.content?.trim().orEmpty()
+                    if (path.isEmpty()) {
+                        AppLogger.w(TAG, "脚本上报路径为空，已忽略")
+                        return@launch
+                    }
+                    reporter.report(path, body)
+                } else {
+                    val url = obj["url"]?.jsonPrimitive?.content?.trim().orEmpty()
+                    if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) {
+                        AppLogger.w(TAG, "脚本上报地址不是 http(s)，已忽略")
+                        return@launch
+                    }
+                    val request = Request.Builder()
+                        .url(url)
+                        .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                        .build()
+                    http.newCall(request).execute().close()
+                }
             }.onFailure { e ->
                 if (e !is CancellationException) AppLogger.w(TAG, "脚本上报失败：${e.message}")
             }
@@ -77,6 +89,7 @@ class ApiCaptureDispatcher(
     private val preferences: ApiCapturePreferences,
     private val sandboxFactory: ScriptSandboxFactory,
     private val scope: CoroutineScope,
+    private val reporter: BackendReporter,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
     private val events = Channel<CaptureEvent>(CAPACITY, BufferOverflow.DROP_OLDEST)
@@ -124,7 +137,7 @@ class ApiCaptureDispatcher(
                     return@collect
                 }
                 runCatching {
-                    val host = CaptureScriptHost(scope, json, reportClient)
+                    val host = CaptureScriptHost(scope, json, reportClient, reporter)
                     val created = sandboxFactory.create(SANDBOX_NAME, host, PRELUDE)
                     val result = created.evaluate(script)
                     if (result.isFailure) {
@@ -210,11 +223,19 @@ class ApiCaptureDispatcher(
         const val MAX_TEXT = 512 * 1024
         const val SCRIPT_TIMEOUT_MS = 3_000L
 
-        // 垫片：脚本可实现 onCapture(event)；melodia.post 把任意 JSON 上报到用户后端
+        // 垫片：脚本可实现 onCapture(event)
+        //   · melodia.report(path, body) 走后端鉴权通道（自动登录 + token 复用 + Bearer 头）
+        //   · melodia.post(url, body)    直发任意 http(s) 地址（调试脚本用）
         const val PRELUDE = """
             (function() {
                 var root = (typeof globalThis !== 'undefined') ? globalThis : window;
                 var melodia = {
+                    report: function(path, body) {
+                        MelodiaHostBridge.post('report', JSON.stringify({
+                            path: path,
+                            body: typeof body === 'string' ? body : JSON.stringify(body)
+                        }));
+                    },
                     post: function(url, body) {
                         MelodiaHostBridge.post('post', JSON.stringify({
                             url: url,

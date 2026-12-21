@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +33,8 @@ fun ApiCaptureSettingsSection(settings: ApiCaptureSettings?) {
     if (settings == null) return
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val script by settings.script.collectAsStateWithLifecycle()
+    val backendUrl by settings.backendUrl.collectAsStateWithLifecycle()
+    val backendPassword by settings.backendPassword.collectAsStateWithLifecycle()
     val rules by settings.endpointRules.collectAsStateWithLifecycle()
     val seenPaths by settings.seenPaths.collectAsStateWithLifecycle()
     val status by settings.status.collectAsStateWithLifecycle()
@@ -59,16 +62,40 @@ fun ApiCaptureSettingsSection(settings: ApiCaptureSettings?) {
 
         Spacer(Modifier.height(MelodiaSpacing.sm))
         OutlinedTextField(
+            value = backendUrl,
+            onValueChange = settings::setBackendUrl,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("后端地址") },
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = backendPassword,
+            onValueChange = settings::setBackendPassword,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("后端密码") },
+            placeholder = { Text("POST /api/auth/login 的 password") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+        Text(
+            text = "密码仅保存在本机，不写入脚本；登录 token 自动复用，避免重复签发。",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 2.dp, top = 4.dp)
+        )
+
+        Spacer(Modifier.height(MelodiaSpacing.sm))
+        OutlinedTextField(
             value = script,
             onValueChange = settings::setScript,
             modifier = Modifier.fillMaxWidth().height(180.dp),
             label = { Text("拦截器 JS 脚本") },
-            placeholder = { Text("function onCapture(event) { melodia.post('https://your.server/api', event); }") },
+            placeholder = { Text("function onCapture(event) { melodia.report('/api/melody/...', {...}); }") },
             minLines = 6,
             maxLines = 12
         )
         Text(
-            text = "脚本定义 onCapture(event)；用 melodia.post(url, data) 把数据发到你的后端。保存后立即热更新。",
+            text = "脚本定义 onCapture(event)；用 melodia.report(path, data) 按 path 上报到已配置的后端（带鉴权），保存后立即热更新。",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 2.dp, top = 4.dp)
