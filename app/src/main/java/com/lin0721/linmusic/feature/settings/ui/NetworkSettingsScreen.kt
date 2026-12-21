@@ -310,6 +310,10 @@ fun NetworkSettingsView(viewModel: SettingsViewModel) {
                 }
             }
         }
+
+        item {
+            ApiCaptureSettingsSection(viewModel.apiCapture)
+        }
     }
 
     pairTarget?.let { target ->

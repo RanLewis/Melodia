@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lin0721.linmusic.BuildConfig
+import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
 import com.lin0721.linmusic.core.player.CrossfadePolicy
 import com.lin0721.linmusic.core.player.domain.LyricFilterConfig
 import com.lin0721.linmusic.core.player.domain.LyricFilterRules
@@ -82,7 +83,8 @@ class SettingsViewModel(
     private val ffmpegComponentManager: FfmpegComponentManager,
     private val lanLinkClient: LanLinkAndroidClient,
     private val syncProfileAfterLoginUseCase: SyncProfileAfterLoginUseCase,
-    private val kugouConfig: KugouConfig? = null
+    private val kugouConfig: KugouConfig? = null,
+    val apiCapture: ApiCaptureSettings? = null
 ) : ViewModel() {
 
     // DataStore 的偏好流统一以相同策略转为 StateFlow，避免每项重复五行样板

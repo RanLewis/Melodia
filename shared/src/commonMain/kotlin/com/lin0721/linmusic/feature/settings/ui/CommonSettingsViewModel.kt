@@ -2,6 +2,7 @@ package com.lin0721.linmusic.feature.settings.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
 import com.lin0721.linmusic.core.i18n.AppLanguage
 import com.lin0721.linmusic.core.kugou.KugouClientMode
 import com.lin0721.linmusic.core.kugou.KugouConfig
@@ -31,7 +32,8 @@ class CommonSettingsViewModel(
     private val settingsPreferences: SettingsPreferences,
     private val sourcePreferences: SourcePreferences,
     val skins: SkinRepository,
-    private val kugouConfig: KugouConfig? = null
+    private val kugouConfig: KugouConfig? = null,
+    val apiCapture: ApiCaptureSettings? = null
 ) : ViewModel() {
 
     private fun <T> Flow<T>.asState(initial: T): StateFlow<T> = stateIn(

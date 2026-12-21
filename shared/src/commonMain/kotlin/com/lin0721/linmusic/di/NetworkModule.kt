@@ -1,6 +1,7 @@
 package com.lin0721.linmusic.di
 
 import com.lin0721.linmusic.core.api.NeteaseApiService
+import com.lin0721.linmusic.core.apiintercept.ApiCaptureInterceptor
 import com.lin0721.linmusic.core.network.CryptoInterceptor
 import com.lin0721.linmusic.core.network.EmptyBodyInterceptor
 import com.lin0721.linmusic.core.network.HeaderInterceptor
@@ -86,6 +87,8 @@ val networkModule = module {
             .proxy(java.net.Proxy.NO_PROXY)
             .addInterceptor(get<EmptyBodyInterceptor>())
             .addInterceptor(get<HeaderInterceptor>())
+            // 可选的用户自定义捕获拦截器：未注册 dispatcher 时为空实现，不影响任何请求
+            .addInterceptor(ApiCaptureInterceptor(getOrNull()))
             .addInterceptor(get<CryptoInterceptor>())
             .addInterceptor(
                 HttpLoggingInterceptor { message ->

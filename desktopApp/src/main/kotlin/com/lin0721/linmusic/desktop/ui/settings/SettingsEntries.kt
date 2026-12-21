@@ -536,6 +536,21 @@ internal fun settingsEntries(
     val libraryShortcutsSubtitle = S.desktop.libraryShortcutsSubtitle
 
     return buildList {
+        // 用户自定义接口捕获拦截器（个人定制）：默认关闭，仅在开启并配置脚本后工作
+        common.apiCapture?.let { capture ->
+            add(
+                SettingsEntry(
+                    key = "apiCapturePanel",
+                    category = SettingsCategory.Network,
+                    title = "接口捕获拦截器",
+                    subtitle = "捕获网易云接口数据并异步交给 JS 脚本处理",
+                    keywords = listOf("拦截器", "interceptor", "抓包", "api", "capture"),
+                    group = "拦截器"
+                ) {
+                    ApiCaptureSettingsPanel(capture)
+                }
+            )
+        }
         if (userPreferences != null) {
             add(
                 SettingsEntry(

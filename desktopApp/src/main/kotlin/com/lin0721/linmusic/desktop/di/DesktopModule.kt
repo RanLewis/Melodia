@@ -35,6 +35,9 @@ import com.lin0721.linmusic.core.player.data.QqLyricsClient
 import com.lin0721.linmusic.core.player.data.QqLyricsSource
 import com.lin0721.linmusic.core.player.data.PlaybackRepository
 import com.lin0721.linmusic.core.player.equalizer.EqualizerRepository
+import com.lin0721.linmusic.core.apiintercept.ApiCaptureDispatcher
+import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
+import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
 import com.lin0721.linmusic.core.preferences.PreferencesStores
 import com.lin0721.linmusic.core.preferences.SettingsPreferences
 import com.lin0721.linmusic.core.source.AudioSourceProvider
@@ -238,6 +241,16 @@ val desktopPlatformModule = module {
     single { LanLinkPreferences(store(PreferencesStores.LAN_LINK)) }
     single { LanLinkDesktopHost(get(), get(), get(), get(), ::desktopDeviceDisplayName) }
     single<ScriptSandboxFactory> { GraalScriptSandboxFactory() }
+    single { ApiCapturePreferences(store(PreferencesStores.API_CAPTURE)) }
+    single {
+        ApiCaptureDispatcher(
+            preferences = get(),
+            sandboxFactory = get<ScriptSandboxFactory>(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            json = get()
+        )
+    }
+    single { ApiCaptureSettings(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
     single { SpectrumHub(get()) }
     single<NativePluginHost> {
         DesktopNativePluginHost(get(), get(), get(), get(), safeMode = DesktopLaunchOptions.safeMode, spectrumFrames = get<SpectrumHub>().frames)
@@ -656,7 +669,7 @@ val desktopViewModelModule = module {
     factoryOf(::PrivateChatViewModel)
     factoryOf(::ShareToFriendViewModel)
     factoryOf(::ArtistViewModel)
-    single { CommonSettingsViewModel(get(), get(), get(), getOrNull()) }
+    single { CommonSettingsViewModel(get(), get(), get(), getOrNull(), getOrNull()) }
     singleOf(::EqualizerViewModel)
     singleOf(::LxPluginSettingsViewModel)
     single { DesktopSettingsViewModel(get(), get(), get(), get(), get(), get()) }

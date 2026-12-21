@@ -1,0 +1,73 @@
+name: Build Personal (Android + Windows)
+
+# 个人定制构建：推送到 main 后并行构建 Android 与 Windows 桌面端，产物作为 artifact 留存。
+# 不创建 Release，不影响原有的 ci.yml / release.yml 流程。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 配置 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 配置 Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 构建 Debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    name: Windows 桌面端
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 配置 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 配置 Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 首次构建按 gradle.properties 下载并校验 libmpv；SMTC 桥接编译失败时跳过，回退全局媒体键
+      - name: 构建 Windows 可运行分发目录
+        run: ./gradlew :desktopApp:createDistributable --no-daemon
+
+      - name: 输出 jpackage 日志
+        if: failure()
+        run: find desktopApp/build/compose/logs -name '*.txt' -print -exec cat {} \; || true
+
+      - name: 上传 Windows 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-desktop
+          path: desktopApp/build/compose/binaries/main/app/
+          if-no-files-found: error
+          retention-days: 30
