@@ -1,26 +1,29 @@
 package com.lin0721.linmusic.desktop.ui.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
 import com.lin0721.linmusic.core.apiintercept.EndpointRule
+import com.lin0721.linmusic.core.apiintercept.describeApiPath
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
 
-// 桌面端「拦截器」设置面板：总开关 + JS 脚本 + 每个接口的捕获开关。
+// 桌面端「拦截器」设置面板：总开关 + JS 脚本 +（折叠的）每个接口捕获开关。
 // 默认全部关闭；所有配置均为本地偏好，脚本保存后立即热更新。
 @Composable
 internal fun ApiCaptureSettingsPanel(settings: ApiCaptureSettings) {
@@ -30,7 +33,11 @@ internal fun ApiCaptureSettingsPanel(settings: ApiCaptureSettings) {
     val seenPaths by settings.seenPaths.collectAsState()
     val status by settings.status.collectAsState()
 
+    // 接口列表不常调整，默认收起，避免几十个开关撑爆设置页
+    var endpointsExpanded by remember { mutableStateOf(false) }
+
     val paths = remember(seenPaths, rules) { (seenPaths + rules.keys).sorted() }
+    val enabledCount = remember(rules) { rules.values.count { it.enabled } }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         SettingRow(
@@ -65,15 +72,27 @@ internal fun ApiCaptureSettingsPanel(settings: ApiCaptureSettings) {
             modifier = Modifier.padding(start = 16.dp, top = 4.dp)
         )
 
-        if (paths.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text("接口开关（${paths.size}）", color = DesktopColors.TextPrimary, fontSize = 14.sp)
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = { endpointsExpanded = !endpointsExpanded }) {
+            Text(if (endpointsExpanded) "收起接口开关" else "接口开关（已开启 $enabledCount / 发现 ${paths.size}）")
+        }
+        Text(
+            "点开后逐个决定哪些接口上报；接口在你实际用过之后才会出现在这里。",
+            color = DesktopColors.TextGray, fontSize = 12.sp,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+        )
+
+        if (endpointsExpanded) {
+            if (paths.isEmpty()) {
+                Text("还没有发现接口，先用一会儿 App 再回来看看。", color = DesktopColors.TextGray, fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+            }
             paths.forEach { path ->
                 val rule = rules[path] ?: EndpointRule()
                 Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                     SettingRow(
-                        title = path,
-                        subtitle = "上报该接口的请求与响应数据",
+                        title = describeApiPath(path),
+                        subtitle = path,
                         trailing = {
                             SettingSwitch(rule.enabled, onChange = { settings.setEndpointRule(path, rule.copy(enabled = it)) })
                         }

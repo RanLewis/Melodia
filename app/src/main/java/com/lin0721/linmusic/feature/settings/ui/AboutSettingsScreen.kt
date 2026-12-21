@@ -28,15 +28,12 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lin0721.linmusic.BuildConfig
 import com.lin0721.linmusic.LocalBottomOverlayInset
 import com.lin0721.linmusic.R
-import com.lin0721.linmusic.core.about.OpenSourceCredits
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.i18n.strings.SettingsAccountAboutStrings
@@ -51,16 +48,11 @@ import org.koin.compose.koinInject
 import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
 import com.lin0721.linmusic.core.ui.icons.Check
 
-private const val PROJECT_URL = "https://github.com/ShuiGongYU/Melodia"
-private const val QQ_GROUP = "331832966"
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutSettingsView(viewModel: SettingsViewModel) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val accountAbout = S.settingsDetail.accountAbout
-    val common = S.common
     val sectionTitles = SettingsSubMenu.ABOUT.localizedSectionTitles()
 
     // 渲染"关于"子设置项
@@ -130,25 +122,6 @@ fun AboutSettingsView(viewModel: SettingsViewModel) {
                     textAlign = TextAlign.Start,
                     lineHeight = 20.sp,
                     modifier = Modifier.padding(vertical = 12.dp)
-                )
-                HorizontalDivider(color = MelodiaColors.Divider)
-                SettingsRow(
-                    title = accountAbout.projectUrlTitle,
-                    subtitle = PROJECT_URL,
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PROJECT_URL)))
-                        }.onFailure { ToastManager.showToast(common.cannotOpenBrowser) }
-                    }
-                )
-                HorizontalDivider(color = MelodiaColors.Divider)
-                SettingsRow(
-                    title = accountAbout.qqGroupTitle,
-                    subtitle = accountAbout.qqGroupSubtitle(QQ_GROUP),
-                    onClick = {
-                        clipboard.setText(AnnotatedString(QQ_GROUP))
-                        ToastManager.showToast(accountAbout.qqGroupCopiedToast)
-                    }
                 )
                 HorizontalDivider(color = MelodiaColors.Divider)
                 Column(modifier = Modifier.padding(vertical = 12.dp)) {
@@ -290,30 +263,6 @@ fun AboutSettingsView(viewModel: SettingsViewModel) {
             }
         }
 
-        item {
-            SettingsGroupCard(sectionTitles[3]) {
-                Text(
-                    text = accountAbout.creditsIntro,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Start,
-                    lineHeight = 20.sp,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-                OpenSourceCredits.all.forEach { credit ->
-                    HorizontalDivider(color = MelodiaColors.Divider)
-                    SettingsRow(
-                        title = credit.name,
-                        subtitle = accountAbout.creditDescription(credit.name),
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(credit.url)))
-                            }.onFailure { ToastManager.showToast(common.cannotOpenBrowser) }
-                        }
-                    )
-                }
-            }
-        }
     }
 }
 

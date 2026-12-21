@@ -9,20 +9,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
 import com.lin0721.linmusic.core.apiintercept.EndpointRule
+import com.lin0721.linmusic.core.apiintercept.describeApiPath
 import com.lin0721.linmusic.core.ui.theme.MelodiaColors
 import com.lin0721.linmusic.core.ui.theme.MelodiaSpacing
 
-// 用户自定义「接口捕获拦截器」设置：总开关 + JS 脚本 + 每个接口的捕获开关。
+// 用户自定义「接口捕获拦截器」设置：总开关 + JS 脚本 +（折叠的）每个接口捕获开关。
 // 全部为本地偏好，默认关闭，不影响原 App 行为。
 @Composable
 fun ApiCaptureSettingsSection(settings: ApiCaptureSettings?) {
@@ -33,8 +36,12 @@ fun ApiCaptureSettingsSection(settings: ApiCaptureSettings?) {
     val seenPaths by settings.seenPaths.collectAsStateWithLifecycle()
     val status by settings.status.collectAsStateWithLifecycle()
 
+    // 接口列表不常调整，默认收起，避免几十个开关撑爆设置页
+    var endpointsExpanded by remember { mutableStateOf(false) }
+
     // 已发现接口与已配置接口的并集，稳定排序，避免列表跳动
     val paths = remember(seenPaths, rules) { (seenPaths + rules.keys).sorted() }
+    val enabledCount = remember(rules) { rules.values.count { it.enabled } }
 
     SettingsGroupCard("拦截器") {
         SettingsSwitchRow(
@@ -48,17 +55,6 @@ fun ApiCaptureSettingsSection(settings: ApiCaptureSettings?) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 2.dp, top = 2.dp)
-        )
-        SettingsSwitchRow(
-            title = "捕获歌单 / 歌曲等接口",
-            subtitle = "在实际使用中出现过的接口会出现在下方，逐个决定是否上报",
-            checked = rules.values.any { it.enabled },
-            onCheckedChange = { on ->
-                paths.forEach { path ->
-                    val rule = rules[path] ?: EndpointRule()
-                    settings.setEndpointRule(path, rule.copy(enabled = on))
-                }
-            }
         )
 
         Spacer(Modifier.height(MelodiaSpacing.sm))
@@ -78,21 +74,37 @@ fun ApiCaptureSettingsSection(settings: ApiCaptureSettings?) {
             modifier = Modifier.padding(start = 2.dp, top = 4.dp)
         )
 
-        if (paths.isNotEmpty()) {
-            Spacer(Modifier.height(MelodiaSpacing.sm))
+        Spacer(Modifier.height(MelodiaSpacing.sm))
+        HorizontalDivider(color = MelodiaColors.Divider)
+        TextButton(onClick = { endpointsExpanded = !endpointsExpanded }) {
             Text(
-                text = "接口开关（${paths.size}）",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                text = if (endpointsExpanded) "收起接口开关" else "接口开关（已开启 $enabledCount / 发现 ${paths.size}）",
+                fontSize = 14.sp
             )
+        }
+        Text(
+            text = "点开后逐个决定哪些接口上报；接口在你实际用过之后才会出现在这里。",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 2.dp, top = 2.dp)
+        )
+
+        if (endpointsExpanded) {
+            if (paths.isEmpty()) {
+                Text(
+                    text = "还没有发现接口，先用一会儿 App 再回来看看。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 2.dp, top = 8.dp)
+                )
+            }
             paths.forEach { path ->
                 val rule = rules[path] ?: EndpointRule()
                 HorizontalDivider(color = MelodiaColors.Divider)
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     SettingsSwitchRow(
-                        title = path,
-                        subtitle = "上报该接口的请求与响应数据",
+                        title = describeApiPath(path),
+                        subtitle = path,
                         checked = rule.enabled,
                         onCheckedChange = { settings.setEndpointRule(path, rule.copy(enabled = it)) }
                     )

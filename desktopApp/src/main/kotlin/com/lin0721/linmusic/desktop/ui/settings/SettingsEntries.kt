@@ -68,9 +68,7 @@ import com.lin0721.linmusic.core.player.floatinglyric.FloatingLyricSecondary
 import com.lin0721.linmusic.core.player.floatinglyric.FloatingLyricShadow
 import com.lin0721.linmusic.core.player.floatinglyric.FloatingLyricStyle
 import com.lin0721.linmusic.core.preferences.UiScale
-import com.lin0721.linmusic.core.about.OpenSourceCredits
 import com.lin0721.linmusic.core.update.UpdateChecker
-import com.lin0721.linmusic.core.update.data.UpdateRepository
 import com.lin0721.linmusic.desktop.app.AppInfo
 import com.lin0721.linmusic.desktop.app.RenderBackend
 import com.lin0721.linmusic.desktop.app.availableRenderBackends
@@ -100,9 +98,6 @@ import com.lin0721.linmusic.desktop.ui.player.PlayerSlider
 import com.lin0721.linmusic.desktop.ui.shell.LocalDesktopNavigator
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
 import com.lin0721.linmusic.desktop.ui.tray.isTraySupported
-import com.lin0721.linmusic.desktop.ui.update.openInBrowser
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import com.lin0721.linmusic.feature.cloud.domain.formatFileSize
 import com.lin0721.linmusic.core.player.equalizer.EqualizerPresets
 import com.lin0721.linmusic.feature.settings.ui.CommonSettingsViewModel
@@ -1614,53 +1609,9 @@ internal fun settingsEntries(
                 SettingSwitch(allowPrerelease, onChange = common::updateAllowPrereleaseChannel)
             }
         )
-        add(
-            rowEntry(
-                "projectHome", SettingsCategory.About, S.desktop.projectHome,
-                subtitle = UpdateRepository.REPOSITORY_URL,
-                keywords = listOf("github", S.nav.tabHome, S.desktop.kwFeedbackLabel, S.desktop.kwSourceCode)
-            ) {
-                SettingsActionButton(S.common.open, onClick = {
-                    if (!openInBrowser(UpdateRepository.REPOSITORY_URL)) navigator.showMessage(AppI18n.current.common.cannotOpenBrowser)
-                })
-            }
-        )
-        add(
-            rowEntry(
-                "qqGroup", SettingsCategory.About, S.settingsDetail.accountAbout.qqGroupTitle,
-                subtitle = QQ_GROUP,
-                keywords = listOf("qq", S.desktop.kwGroupNumber, S.desktop.kwFeedbackLabel, S.desktop.kwJoinGroup)
-            ) {
-                val clipboard = LocalClipboardManager.current
-                SettingsActionButton(S.social.comment.actionCopy, onClick = {
-                    clipboard.setText(AnnotatedString(QQ_GROUP))
-                    navigator.showMessage(AppI18n.current.settingsDetail.accountAbout.qqGroupCopiedToast)
-                })
-            }
-        )
-        add(
-            SettingsEntry(
-                key = "openSourceCredits",
-                category = SettingsCategory.About,
-                title = S.desktop.specialThanks,
-                subtitle = OpenSourceCredits.INTRO,
-                keywords = listOf(S.desktop.kwCreditsLabel, S.desktop.kwThanksLabel, S.desktop.kwOpenSource, S.desktop.kwProjectLabel) + OpenSourceCredits.all.map { it.name },
-                group = S.desktop.specialThanks
-            ) {
-                Text(OpenSourceCredits.INTRO, color = DesktopColors.TextGray, fontSize = 12.sp)
-                OpenSourceCredits.all.forEach { credit ->
-                    SettingRow(credit.name, credit.description) {
-                        SettingsActionButton(S.common.open, onClick = {
-                            if (!openInBrowser(credit.url)) navigator.showMessage(AppI18n.current.common.cannotOpenBrowser)
-                        })
-                    }
-                }
-            }
-        )
     }
 }
 
-private const val QQ_GROUP = "331832966"
 private val LOCAL_MUSIC_GROUP: String get() = AppI18n.current.desktop.titleBarLocalMusic
 private val LocalMinDurationOptions = listOf(0, 30, 60, 90, 120)
 

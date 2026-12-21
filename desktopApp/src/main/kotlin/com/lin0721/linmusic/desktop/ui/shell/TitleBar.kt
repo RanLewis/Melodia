@@ -289,12 +289,11 @@ internal fun WindowScope.TitleBar(
     val trailingEnd = if (alignToPanes) DesktopDimens.PaneGap else 12.dp
     val editState = rememberTitleBarEditState(titleBarLayout)
     val baseLayout = if (editMode) editState.workingLayout else titleBarLayout
-    val hiddenButtons = when {
-        isLocalMode -> LocalModeHiddenButtons
-        hideMessagesButton -> setOf(TitleBarButton.MESSAGES)
-        else -> emptySet()
-    }
-    val displayLayout = if (hiddenButtons.isNotEmpty() && (!editMode || isLocalMode)) {
+    // 个人定制：私信铃铛一律不显示（保留消息页本身，只是不在标题栏露出入口）
+    // 本地模式仍沿用原有的一组隐藏按钮；非本地模式只额外隐藏铃铛
+    val hiddenButtons = if (isLocalMode) LocalModeHiddenButtons else setOf(TitleBarButton.MESSAGES)
+    // 隐藏按钮在任何模式（含编辑态）都不渲染，避免铃铛在编辑态短暂露出
+    val displayLayout = if (hiddenButtons.isNotEmpty()) {
         baseLayout.copy(
             centerStart = baseLayout.centerStart.filterNot { it in hiddenButtons },
             centerEnd = baseLayout.centerEnd.filterNot { it in hiddenButtons },
@@ -568,6 +567,7 @@ internal fun WindowScope.TitleBar(
             val desktop = S.desktop
             MenuHeader(desktop.titleBarButtonsMenuHeader)
             TitleBarButton.entries
+                .filterNot { it == TitleBarButton.MESSAGES }
                 .filterNot { isLocalMode && it in LocalModeHiddenButtons }
                 .forEach { button ->
                     MenuOption(
