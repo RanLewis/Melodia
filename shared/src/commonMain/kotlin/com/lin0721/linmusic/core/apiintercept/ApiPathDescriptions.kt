@@ -13,6 +13,7 @@ fun describeApiPath(path: String): String {
         "song/detail" in p -> "歌曲详情（标题、歌手、专辑）"
         "song/lyric" in p -> "歌词（原文、翻译、罗马音）"
         "player/url" in p || "/song/url" in p -> "歌曲播放链接"
+        "song/like/get" in p -> "我喜欢的歌曲 ID 列表（红心歌曲）"
         "song/like" in p -> "喜欢 / 取消喜欢歌曲"
         "cloud/disk" in p || "cloud" in p -> "我的云盘"
         "album/detail" in p -> "专辑详情"
