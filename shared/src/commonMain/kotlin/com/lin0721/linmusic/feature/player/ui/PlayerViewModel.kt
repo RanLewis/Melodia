@@ -16,7 +16,11 @@ import com.lin0721.linmusic.core.kugou.KugouArtistService
 import com.lin0721.linmusic.core.kugou.KugouTrackLinkResolver
 import com.lin0721.linmusic.core.kugou.KugouTrackLinks
 import com.lin0721.linmusic.core.librarystore.LibraryListStore
+import com.lin0721.linmusic.core.melody.MelodyBatchSongIdsRequest
+import com.lin0721.linmusic.core.melody.MelodyGateway
+import com.lin0721.linmusic.core.melody.MelodySongDto
 import com.lin0721.linmusic.core.platform.AccountId
+import com.lin0721.linmusic.core.platform.AlbumId
 import com.lin0721.linmusic.core.platform.ArtistId
 import com.lin0721.linmusic.core.platform.UnifiedArtist
 import com.lin0721.linmusic.core.download.CLOUD_ORIGINAL_LEVEL
@@ -85,7 +89,11 @@ import com.lin0721.linmusic.core.platform.repository.ArtistAvatarResolver
 import com.lin0721.linmusic.core.platform.repository.CommentTarget
 import com.lin0721.linmusic.core.platform.repository.PlatformCommentRouter
 import com.lin0721.linmusic.core.platform.repository.PlatformDiscoverRouter
+import com.lin0721.linmusic.core.source.ExternalTrack
 import com.lin0721.linmusic.core.source.MusicPlatform
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 // 单个艺人的完整状态数据
 data class ArtistCardItem(
@@ -97,6 +105,19 @@ data class ArtistCardItem(
     val isLoading: Boolean = false,
     val rawArtistId: String = ""
 )
+
+// Melody 曲目的歌手与专辑规范实体 ID，供播放页歌名/歌手/专辑跳转详情页
+data class MelodyTrackLinks(
+    val artists: List<MelodyArtistLink> = emptyList(),
+    val albumEntityId: String? = null,
+    val albumName: String? = null
+) {
+    data class MelodyArtistLink(
+        val id: String,
+        val name: String,
+        val entityId: String
+    )
+}
 
 // 当前播放歌曲的详情聚合状态：歌词/歌曲详情/歌手资料等异步分别到达，各自保留独立的 loading/nullable 语义
 data class PlayerSongDetailState(
@@ -124,12 +145,15 @@ data class PlayerSongDetailState(
     val isKugou: Boolean = false,
     val albumName: String = "",
     // 酷狗曲目的专辑与歌手规范 id，供歌名、歌手跳转
-    val kugouLinks: KugouTrackLinks? = null
+    val kugouLinks: KugouTrackLinks? = null,
+    // Melody 曲目的专辑与歌手规范 id，供歌名、歌手跳转
+    val melodyLinks: MelodyTrackLinks? = null
 ) {
     val resolvedAlbumName: String
         get() = songDetail?.al?.name?.takeIf { it.isNotBlank() }
             ?: albumName.takeIf { it.isNotBlank() }
             ?: kugouLinks?.albumName?.takeIf { it.isNotBlank() }
+            ?: melodyLinks?.albumName?.takeIf { it.isNotBlank() }
             ?: songWiki?.album?.takeIf { it.isNotBlank() }
             ?: ""
 
@@ -168,7 +192,8 @@ class PlayerViewModel(
     private val kugouArtistService: KugouArtistService? = null,
     private val kugouTrackLinkResolver: KugouTrackLinkResolver? = null,
     private val libraryListStore: LibraryListStore? = null,
-    private val artistAvatarResolver: ArtistAvatarResolver? = null
+    private val artistAvatarResolver: ArtistAvatarResolver? = null,
+    private val melodyGateway: MelodyGateway? = null
 ) : ViewModel() {
 
     // 监听 WiFi 下的播放音质设置
@@ -746,6 +771,8 @@ class PlayerViewModel(
                             ?: playerManager.queue.value.firstOrNull { it.songId == songId }
                         val external = currentItem?.external
                         val isKugouTrack = currentItem?.effectivePlatform == MusicPlatform.KUGOU
+                        val isMelodyTrack = currentItem?.effectivePlatform == MusicPlatform.MELODY ||
+                            external?.platform == MusicPlatform.MELODY
                         val isExternalTrack = external != null || isKugouTrack
                         val isLiked = (currentItem?.effectiveTrackId in songLikeRepository.likedTrackIds.value) ||
                             ((songId > 0L || isExternalSong(songId)) && songId in songLikeRepository.likedSongIds.value)
@@ -780,6 +807,7 @@ class PlayerViewModel(
                         // 全部挂在同一棵子协程树下并发拉取：下一首切歌到达时 collectLatest
                         // 会把这整棵树一起取消，不需要每个加载函数各自手写 songId 比对防止过期数据写回
                         coroutineScope {
+                            if (isMelodyTrack) launch { loadMelodyTrackLinks(currentItem, external) }
                             launch { loadLyrics(songId) }
                             // 负数占位 id 请求网易接口必然失败，歌词由 LyricsResolver 另行处理
                             if (songId > 0L) {
@@ -811,12 +839,68 @@ class PlayerViewModel(
     private fun resolveEffectiveAlbumName(
         songDetail: Track?,
         kugouLinks: KugouTrackLinks?,
-        songWiki: SongWikiData?
+        songWiki: SongWikiData?,
+        melodyLinks: MelodyTrackLinks? = null
     ): String = songDetail?.al?.name?.takeIf { it.isNotBlank() }
         ?: currentQueueAlbumName.takeIf { it.isNotBlank() }
         ?: kugouLinks?.albumName?.takeIf { it.isNotBlank() }
+        ?: melodyLinks?.albumName?.takeIf { it.isNotBlank() }
         ?: songWiki?.album?.takeIf { it.isNotBlank() }
         ?: ""
+
+    /** Melody 曲目通过后端批量歌曲详情补齐歌手与专辑的规范实体 ID，供播放页跳转详情页。 */
+    private suspend fun loadMelodyTrackLinks(item: QueueItem?, external: ExternalTrack?) {
+        val gateway = melodyGateway ?: return
+        val rawId = item?.effectiveTrackId?.takeIf { it.platform == MusicPlatform.MELODY }?.rawId
+            ?: external?.id?.takeIf { external.platform == MusicPlatform.MELODY }
+        val songId = rawId?.toLongOrNull() ?: return
+        val dto = runCatching {
+            val body = Json.encodeToString(
+                MelodyBatchSongIdsRequest.serializer(),
+                MelodyBatchSongIdsRequest(listOf(songId))
+            )
+            gateway.post(
+                "/api/melody/song/batch/detail",
+                body,
+                ListSerializer(MelodySongDto.serializer())
+            )
+        }.getOrNull()?.firstOrNull() ?: return
+        val artists = dto.artist.filter { it.id > 0L }.map { artist ->
+            MelodyTrackLinks.MelodyArtistLink(
+                id = artist.id.toString(),
+                name = artist.name,
+                entityId = ArtistId.of(MusicPlatform.MELODY, artist.id.toString()).canonical
+            )
+        }
+        val albumEntityId = dto.album.id.takeIf { it > 0L }
+            ?.let { AlbumId.of(MusicPlatform.MELODY, it.toString()).canonical }
+        val links = MelodyTrackLinks(
+            artists = artists,
+            albumEntityId = albumEntityId,
+            albumName = dto.album.name.ifBlank { null }
+        )
+        _songDetailState.update { state ->
+            val cardItems = if (state.artists.isEmpty()) {
+                artists.map { link ->
+                    ArtistCardItem(
+                        artistId = link.id.toLongOrNull() ?: 0L,
+                        artistName = link.name,
+                        rawArtistId = link.entityId
+                    )
+                }
+            } else state.artists
+            state.copy(
+                melodyLinks = links,
+                artists = cardItems,
+                albumName = resolveEffectiveAlbumName(
+                    songDetail = state.songDetail,
+                    kugouLinks = state.kugouLinks,
+                    songWiki = state.songWiki,
+                    melodyLinks = links
+                )
+            )
+        }
+    }
 
     private fun clearState(
         isLiked: Boolean = false,

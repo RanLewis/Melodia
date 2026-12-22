@@ -55,10 +55,12 @@ internal fun NowPlayingSongTitle(
     val scope = rememberCoroutineScope()
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    // 酷狗曲目只在有专辑 id 时可点，否则不响应也不提示
+    // 酷狗 / Melody 曲目只在有专辑 id 时可点，否则不响应也不提示
     val kugouLinks = detailState.kugouLinks
-    val kugouAlbumEntityId = kugouLinks?.albumEntityId
-    val clickable = !podcast.isPodcast && (kugouLinks == null || kugouAlbumEntityId != null)
+    val melodyLinks = detailState.melodyLinks
+    val albumEntityId = kugouLinks?.albumEntityId ?: melodyLinks?.albumEntityId
+    val clickable = !podcast.isPodcast &&
+        ((kugouLinks == null && melodyLinks == null) || albumEntityId != null)
     Text(
         track.title,
         color = DesktopColors.TextPrimary,
@@ -70,8 +72,8 @@ internal fun NowPlayingSongTitle(
         modifier = if (clickable) {
             modifier.clip(RoundedCornerShape(4.dp)).pointerHoverIcon(PointerIcon.Hand).hoverable(source)
                 .clickable(interactionSource = source, indication = null) {
-                    if (kugouAlbumEntityId != null) {
-                        navigator.openPlaylistEntity(kugouAlbumEntityId, track.title, true)
+                    if (albumEntityId != null) {
+                        navigator.openPlaylistEntity(albumEntityId, track.title, true)
                     } else {
                         scope.launch { openCurrentSongAlbum(track.songId, playerViewModel, navigator) }
                     }

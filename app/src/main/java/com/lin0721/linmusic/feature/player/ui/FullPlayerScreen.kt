@@ -412,14 +412,38 @@ private fun FullPlayerScreenContent(
     // 歌手入口统一走这里：单歌手直接跳转，多歌手弹选择面板（头像优先取已加载的歌手卡片资料）
     // 酷狗曲目的艺人卡片与艺人专辑携带酷狗 id，转成规范 id 走酷狗页面
     val cardArtistClick: (Long) -> Unit = { id ->
-        if (songDetailState.kugouLinks != null) onKugouArtistClick(ArtistId.kugou(id.toString()).canonical) else onArtistClick(id)
+        when {
+            songDetailState.kugouLinks != null -> onKugouArtistClick(ArtistId.kugou(id.toString()).canonical)
+            songDetailState.melodyLinks != null -> {
+                val link = songDetailState.melodyLinks?.artists?.firstOrNull { it.id == id.toString() }
+                if (link != null) onKugouArtistClick(link.entityId) else onArtistClick(id)
+            }
+            else -> onArtistClick(id)
+        }
     }
     val cardAlbumClick: (Long) -> Unit = { id ->
-        if (songDetailState.kugouLinks != null) onKugouAlbumClick(AlbumId.kugou(id.toString()).canonical) else onAlbumClick(id)
+        when {
+            songDetailState.kugouLinks != null -> onKugouAlbumClick(AlbumId.kugou(id.toString()).canonical)
+            songDetailState.melodyLinks != null -> {
+                val entityId = songDetailState.melodyLinks?.albumEntityId
+                if (entityId != null) onKugouAlbumClick(entityId) else onAlbumClick(id)
+            }
+            else -> onAlbumClick(id)
+        }
     }
     val openSongArtist: () -> Unit = openSongArtist@{
-        // 酷狗曲目歌手用规范 id 跳转，没有歌手 id 时不响应
+        // 酷狗 / Melody 曲目歌手用规范 id 跳转，没有歌手 id 时不响应
         songDetailState.kugouLinks?.let { links ->
+            when (links.artists.size) {
+                0 -> Unit
+                1 -> onKugouArtistClick(links.artists.first().entityId)
+                else -> artistPickerEntries = links.artists.map { artist ->
+                    ArtistPickerEntry(id = 0L, name = artist.name, entityId = artist.entityId)
+                }
+            }
+            return@openSongArtist
+        }
+        songDetailState.melodyLinks?.let { links ->
             when (links.artists.size) {
                 0 -> Unit
                 1 -> onKugouArtistClick(links.artists.first().entityId)
@@ -448,8 +472,12 @@ private fun FullPlayerScreenContent(
         }
     }
     val openSongAlbum: () -> Unit = openSongAlbum@{
-        // 酷狗曲目没有专辑 id 时不响应也不提示
+        // 酷狗 / Melody 曲目没有专辑 id 时不响应也不提示
         songDetailState.kugouLinks?.let { links ->
+            links.albumEntityId?.let(onKugouAlbumClick)
+            return@openSongAlbum
+        }
+        songDetailState.melodyLinks?.let { links ->
             links.albumEntityId?.let(onKugouAlbumClick)
             return@openSongAlbum
         }

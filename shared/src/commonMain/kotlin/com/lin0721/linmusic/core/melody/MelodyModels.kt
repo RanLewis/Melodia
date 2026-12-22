@@ -219,3 +219,6 @@ data class MelodyAccountProfileDto(
 data class MelodyAccountResponseDto(
     val profile: MelodyAccountProfileDto = MelodyAccountProfileDto()
 )
+
+@Serializable
+data class MelodyBatchSongIdsRequest(val songIds: List<Long>)

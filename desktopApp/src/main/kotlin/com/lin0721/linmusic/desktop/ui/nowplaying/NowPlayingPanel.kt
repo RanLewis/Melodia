@@ -328,6 +328,24 @@ internal fun NowPlayingArtists(track: NowPlaying, playerViewModel: PlayerViewMod
         )
         return
     }
+    val melodyArtists = detailState.melodyLinks?.artists.orEmpty()
+    if (detailState.melodyLinks != null && melodyArtists.isNotEmpty()) {
+        val entityIds = remember(melodyArtists) {
+            melodyArtists.associate { (it.id.toLongOrNull() ?: it.entityId.hashCode().toLong()) to it.entityId }
+        }
+        Text(
+            artistLinks(
+                artists = melodyArtists.map { Artist(id = it.id.toLongOrNull() ?: it.entityId.hashCode().toLong(), name = it.name) },
+                onClick = { id, name -> entityIds[id]?.let { navigator.openArtistEntity(it, name) } },
+                clickableIds = entityIds.keys
+            ),
+            color = DesktopColors.TextGray,
+            fontSize = fontSize,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        return
+    }
     val artists = detailState.artists
         .takeIf { detailState.songDetail?.id == track.songId }
         ?.map { Artist(id = it.artistId, name = it.artistName) }

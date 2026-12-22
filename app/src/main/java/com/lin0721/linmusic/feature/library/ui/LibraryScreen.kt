@@ -99,10 +99,14 @@ fun LibraryScreen(
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val kugouAccount by viewModel.kugouAccount.collectAsStateWithLifecycle()
     val isKugouEnabled by viewModel.isKugouEnabled.collectAsStateWithLifecycle()
+    val melodyAccount by viewModel.melodyAccount.collectAsStateWithLifecycle()
+    val isMelodyEnabled by viewModel.isMelodyEnabled.collectAsStateWithLifecycle()
     val browsePlatform by viewModel.browsePlatform.collectAsStateWithLifecycle()
     val currentPlatform by viewModel.currentPlatform.collectAsStateWithLifecycle()
     val effectiveKugouLoggedIn = isKugouEnabled && kugouAccount != null
-    val hasCloudAccount = userProfile != null || effectiveKugouLoggedIn
+    val effectiveMelodyLoggedIn = isMelodyEnabled && melodyAccount != null
+    val canCreatePlaylist = userProfile != null || effectiveKugouLoggedIn
+    val hasCloudAccount = canCreatePlaylist || effectiveMelodyLoggedIn
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
     val selectedPlaylistOwnerFilter by viewModel.selectedPlaylistOwnerFilter.collectAsStateWithLifecycle()
     val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
@@ -338,11 +342,15 @@ fun LibraryScreen(
                         }
 
                         MelodiaIconButton(onClick = {
-                            if (hasCloudAccount) {
-                                showCreateDialog = true
-                            } else {
-                                com.lin0721.linmusic.core.ui.components.ToastManager.showToast(AppI18n.current.library.loginToCreatePlaylistToast)
-                                showLoginSheet = true
+                            when {
+                                canCreatePlaylist -> showCreateDialog = true
+                                effectiveMelodyLoggedIn -> {
+                                    com.lin0721.linmusic.core.ui.components.ToastManager.showToast("Melody 平台暂不支持新建歌单")
+                                }
+                                else -> {
+                                    com.lin0721.linmusic.core.ui.components.ToastManager.showToast(AppI18n.current.library.loginToCreatePlaylistToast)
+                                    showLoginSheet = true
+                                }
                             }
                         }) {
                             Icon(MelodiaIcons.Plus, contentDescription = lib.createPlaylistDesc, tint = MaterialTheme.colorScheme.onSurface)

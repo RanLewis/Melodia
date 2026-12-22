@@ -234,7 +234,8 @@ val viewModelModule = module {
             kugouArtistService = getOrNull(),
             kugouTrackLinkResolver = getOrNull(),
             libraryListStore = getOrNull(),
-            artistAvatarResolver = getOrNull()
+            artistAvatarResolver = getOrNull(),
+            melodyGateway = getOrNull()
         )
     }
     viewModelOf(::SettingsViewModel)
