@@ -82,6 +82,8 @@ val platformRouterModule = module {
             repositories = buildMap {
                 put(MusicPlatform.NETEASE, get<NeteasePlatformLibraryRepository>())
                 getOrNull<KugouPlatformLibraryRepository>()?.let { put(MusicPlatform.KUGOU, it) }
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyUserPlaylistRepository>()
+                    ?.let { put(MusicPlatform.MELODY, it) }
             },
             enablement = get()
         )

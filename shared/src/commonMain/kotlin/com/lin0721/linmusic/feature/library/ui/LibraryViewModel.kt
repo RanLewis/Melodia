@@ -180,6 +180,18 @@ class LibraryViewModel(
         initialValue = true
     )
 
+    val melodyAccount: StateFlow<StoredAccount?> = userPreferences.activeAccountOf(MusicPlatform.MELODY).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
+
+    val isMelodyEnabled: StateFlow<Boolean> = (settingsPreferences?.melodyPlatformEnabled ?: flowOf(true)).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
     val currentPlatform: StateFlow<MusicPlatform> = userPreferences.currentPlatform.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -188,9 +200,14 @@ class LibraryViewModel(
 
     val browsePlatform: StateFlow<MusicPlatform> = combine(
         userPreferences.currentPlatform,
-        settingsPreferences?.kugouPlatformEnabled ?: flowOf(true)
-    ) { platform, kugouEnabled ->
-        if (platform == MusicPlatform.KUGOU && !kugouEnabled) MusicPlatform.NETEASE else platform
+        settingsPreferences?.kugouPlatformEnabled ?: flowOf(true),
+        settingsPreferences?.melodyPlatformEnabled ?: flowOf(true)
+    ) { platform, kugouEnabled, melodyEnabled ->
+        when {
+            platform == MusicPlatform.KUGOU && !kugouEnabled -> MusicPlatform.NETEASE
+            platform == MusicPlatform.MELODY && !melodyEnabled -> MusicPlatform.NETEASE
+            else -> platform
+        }
     }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -219,6 +236,7 @@ class LibraryViewModel(
     private var lastLoadedPlatform: MusicPlatform? = null
     private var lastLoadedUid: Long? = null
     private var lastLoadedKugouKey: String? = null
+    private var lastLoadedMelodyKey: String? = null
     private var lastToastedArtistsError: Throwable? = null
     private var rawNeteaseMeta: Map<String, RawNeteaseListMeta> = emptyMap()
     private var rawKugouMeta: Map<String, RawKugouListMeta> = emptyMap()
@@ -230,25 +248,38 @@ class LibraryViewModel(
     private val kugouRecentCoverFlow = MutableStateFlow("")
 
     init {
+        val effectiveKugouAccount = combine(
+            userPreferences.activeAccountOf(MusicPlatform.KUGOU),
+            settingsPreferences?.kugouPlatformEnabled ?: flowOf(true)
+        ) { acc, enabled -> if (enabled) acc else null }
+        val effectiveMelodyAccount = combine(
+            userPreferences.activeAccountOf(MusicPlatform.MELODY),
+            settingsPreferences?.melodyPlatformEnabled ?: flowOf(true)
+        ) { acc, enabled -> if (enabled) acc else null }
         viewModelScope.launch {
             combine(
                 userPreferences.currentPlatform,
                 userPreferences.userProfile,
-                userPreferences.activeAccountOf(MusicPlatform.KUGOU),
-                settingsPreferences?.kugouPlatformEnabled ?: flowOf(true)
-            ) { currentPlatform, neteaseProfile, kugouAcc, kugouEnabled ->
-                val effectiveKugou = if (kugouEnabled) kugouAcc else null
-                Triple(currentPlatform, neteaseProfile, effectiveKugou)
-            }.distinctUntilChanged().collect { (currentPlatform, profile, effectiveKugouAcc) ->
-                val activeProfile = if (currentPlatform == MusicPlatform.NETEASE) profile else null
-                val activeKugou = if (currentPlatform == MusicPlatform.KUGOU) effectiveKugouAcc else null
-                if (activeProfile != null || activeKugou != null) {
-                    val newPrefsUid = activeProfile?.uid ?: activeKugou?.uid
+                effectiveKugouAccount,
+                effectiveMelodyAccount
+            ) { currentPlatform, neteaseProfile, kugouAcc, melodyAcc ->
+                LibraryAccountSnapshot(currentPlatform, neteaseProfile, kugouAcc, melodyAcc)
+            }.distinctUntilChanged().collect { snapshot ->
+                val currentPlatform = snapshot.platform
+                val activeProfile = if (currentPlatform == MusicPlatform.NETEASE) snapshot.neteaseProfile else null
+                val activeKugou = if (currentPlatform == MusicPlatform.KUGOU) snapshot.kugouAccount else null
+                val activeMelody = if (currentPlatform == MusicPlatform.MELODY) snapshot.melodyAccount else null
+                if (activeProfile != null || activeKugou != null || activeMelody != null) {
+                    val newPrefsUid = activeProfile?.uid ?: activeKugou?.uid ?: activeMelody?.uid
                     if (newPrefsUid != null && prefsUid != newPrefsUid) {
                         prefsUid = newPrefsUid
                         _pinnedIds.value = getPinnedIdsFromPrefs()
                     }
-                    startObservingLibrary(profile = activeProfile, kugouAccount = activeKugou)
+                    startObservingLibrary(
+                        profile = activeProfile,
+                        kugouAccount = activeKugou,
+                        melodyAccount = activeMelody
+                    )
                 } else {
                     libraryLoadJob?.cancel()
                     observedAccountKey = null
@@ -257,6 +288,7 @@ class LibraryViewModel(
                     lastLoadedPlatform = null
                     lastLoadedUid = null
                     lastLoadedKugouKey = null
+                    lastLoadedMelodyKey = null
                     _uiState.value = LibraryUiState.Loading
                 }
             }
@@ -391,25 +423,36 @@ class LibraryViewModel(
         if (lastLoadedPlatform == MusicPlatform.KUGOU && kugouKey != null) {
             return AccountId.parseOrNull(kugouKey)
         }
+        val melodyKey = lastLoadedMelodyKey
+        if (lastLoadedPlatform == MusicPlatform.MELODY && melodyKey != null) {
+            return AccountId.parseOrNull(melodyKey)
+        }
         return null
     }
 
     private fun startObservingLibrary(
         profile: UserProfile?,
-        kugouAccount: StoredAccount?
+        kugouAccount: StoredAccount?,
+        melodyAccount: StoredAccount? = null
     ) {
         val accountKey = when {
             profile != null -> "netease:${profile.uid}"
             kugouAccount != null -> "kugou:${kugouAccount.accountId.canonical}"
+            melodyAccount != null -> "melody:${melodyAccount.accountId.canonical}"
             else -> return
         }
         if (observedAccountKey == accountKey && libraryLoadJob?.isActive == true) {
             return
         }
         observedAccountKey = accountKey
-        lastLoadedPlatform = if (profile != null) MusicPlatform.NETEASE else MusicPlatform.KUGOU
+        lastLoadedPlatform = when {
+            profile != null -> MusicPlatform.NETEASE
+            kugouAccount != null -> MusicPlatform.KUGOU
+            else -> MusicPlatform.MELODY
+        }
         lastLoadedUid = profile?.uid
         lastLoadedKugouKey = kugouAccount?.accountId?.canonical
+        lastLoadedMelodyKey = melodyAccount?.accountId?.canonical
         lastToastedArtistsError = null
         recentPlayTimesFlow.value = emptyMap()
         rankCoverFlow.value = ""
@@ -469,6 +512,14 @@ class LibraryViewModel(
                 }.collect { bundle ->
                     applyKugouSnapshots(kugouAccount, bundle)
                 }
+            } else if (melodyAccount != null) {
+                val accountId = melodyAccount.accountId
+                combine(
+                    listStore.observeUserPlaylists(accountId),
+                    AppI18n.stringsFlow
+                ) { playlistsSnap, _ -> playlistsSnap }.collect { snapshot ->
+                    applyMelodySnapshots(melodyAccount, snapshot)
+                }
             }
         }
     }
@@ -496,6 +547,13 @@ class LibraryViewModel(
         val artists: Snapshot<List<UnifiedArtist>>,
         val recentCover: String,
         val recentPlayTimes: Map<String, Long> = emptyMap()
+    )
+
+    private data class LibraryAccountSnapshot(
+        val platform: MusicPlatform,
+        val neteaseProfile: UserProfile?,
+        val kugouAccount: StoredAccount?,
+        val melodyAccount: StoredAccount?
     )
 
     private suspend fun applyNeteaseSnapshots(
@@ -772,9 +830,73 @@ class LibraryViewModel(
         applyFilterAndSort()
     }
 
+    private suspend fun applyMelodySnapshots(
+        melodyAccount: StoredAccount,
+        snapshot: Snapshot<List<UnifiedUserPlaylist>>
+    ) {
+        val playlists = snapshot.data
+        val isRefreshing = snapshot.isRefreshing
+        if (playlists == null) {
+            val err = snapshot.error
+            if (err != null && !isRefreshing) {
+                _uiState.value = LibraryUiState.Error(err.toUserMessage(resourceProvider))
+            } else {
+                _uiState.value = LibraryUiState.Loading
+            }
+            return
+        }
+
+        val libStrings = AppI18n.current.library
+        val mapped = playlists.mapIndexed { index, playlist ->
+            LibraryItem(
+                id = playlist.id.canonical,
+                title = playlist.name,
+                subtitle = playlist.creator?.nickname?.takeIf { it.isNotBlank() }
+                    ?.let { libStrings.kugouPlaylistSubtitle(it) }
+                    ?: melodyAccount.nickname,
+                coverUrl = playlist.coverUrl,
+                type = LibraryItemType.PLAYLIST,
+                updateTime = playlist.updateTimeMs,
+                trackCount = playlist.trackCount,
+                playCount = playlist.playCount,
+                isLikedSongs = playlist.isLikedPlaylist || index == 0,
+                isOwnedByMe = !playlist.isCollected,
+                lastPlayTime = 0L,
+                platform = MusicPlatform.MELODY,
+                entityId = playlist.id.canonical
+            )
+        }
+
+        rawNeteaseMeta = emptyMap()
+        rawKugouMeta = emptyMap()
+        latestLegacyEntries = externalStore.all.first()
+        latestUnifiedEntries = externalStore.allUnified.first()
+        latestCoverMeta = externalStore.allCoverMeta.first()
+
+        val prevSuccess = _uiState.value as? LibraryUiState.Success
+        val combinedItems = mergeOrderedIfEqual(
+            prevSuccess?.allItems.orEmpty(),
+            mapped
+        ) { it.id }
+
+        _uiState.update { state ->
+            LibraryUiState.Success(
+                allItems = combinedItems,
+                filteredItems = (state as? LibraryUiState.Success)?.filteredItems ?: emptyList(),
+                artistCount = 0,
+                playlistCount = mapped.size,
+                albumCount = 0,
+                kugouPlaylistCount = 0,
+                kugouArtistCount = 0
+            )
+        }
+        applyFilterAndSort()
+    }
+
     fun loadLibraryData(
         profileOverride: UserProfile? = null,
         kugouAccountOverride: StoredAccount? = null,
+        melodyAccountOverride: StoredAccount? = null,
         force: Boolean = false
     ) {
         viewModelScope.launch {
@@ -790,15 +912,22 @@ class LibraryViewModel(
             } else {
                 null
             }
-            if (neteaseProfile == null && effectiveKugouAcc == null) {
+            val melodyEnabled = settingsPreferences?.melodyPlatformEnabled?.first() ?: true
+            val effectiveMelodyAcc = if (targetPlatform == MusicPlatform.MELODY && melodyEnabled) {
+                melodyAccountOverride ?: melodyAccount.value ?: userPreferences.activeAccountOf(MusicPlatform.MELODY).first()
+            } else {
+                null
+            }
+            if (neteaseProfile == null && effectiveKugouAcc == null && effectiveMelodyAcc == null) {
                 lastLoadedPlatform = targetPlatform
                 _uiState.value = LibraryUiState.Loading
                 return@launch
             }
             val shouldForce = force || _uiState.value is LibraryUiState.Error
-            startObservingLibrary(neteaseProfile, effectiveKugouAcc)
+            startObservingLibrary(neteaseProfile, effectiveKugouAcc, effectiveMelodyAcc)
             val accountId = neteaseProfile?.let { AccountId.netease(it.uid) }
                 ?: effectiveKugouAcc?.accountId
+                ?: effectiveMelodyAcc?.accountId
                 ?: return@launch
             listStore.refreshAll(accountId, force = shouldForce)
         }

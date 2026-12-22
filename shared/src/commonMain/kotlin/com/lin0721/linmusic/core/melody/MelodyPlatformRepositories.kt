@@ -1,5 +1,6 @@
 package com.lin0721.linmusic.core.melody
 
+import com.lin0721.linmusic.core.platform.AccountId
 import com.lin0721.linmusic.core.platform.AlbumId
 import com.lin0721.linmusic.core.platform.ArtistId
 import com.lin0721.linmusic.core.platform.PlaylistId
@@ -11,8 +12,13 @@ import com.lin0721.linmusic.core.platform.UnifiedPlaylist
 import com.lin0721.linmusic.core.platform.UnifiedTrack
 import com.lin0721.linmusic.core.platform.repository.PlatformAlbumRepository
 import com.lin0721.linmusic.core.platform.repository.PlatformArtistRepository
+import com.lin0721.linmusic.core.platform.repository.PlatformLibraryRepository
 import com.lin0721.linmusic.core.platform.repository.PlatformPlaylistRepository
 import com.lin0721.linmusic.core.platform.repository.PlatformSearchRepository
+import com.lin0721.linmusic.core.platform.repository.UnifiedCollectedAlbum
+import com.lin0721.linmusic.core.platform.repository.UnifiedUserPlaylist
+import com.lin0721.linmusic.core.platform.repository.UnifiedUserRecordTrack
+import com.lin0721.linmusic.core.platform.repository.UnifiedUserSubcount
 import com.lin0721.linmusic.core.platform.repository.UnifiedAlbumDetail
 import com.lin0721.linmusic.core.platform.repository.UnifiedArtistAlbumsPage
 import com.lin0721.linmusic.core.platform.repository.UnifiedArtistDetail
@@ -213,11 +219,19 @@ class MelodyPlatformPlaylistRepository(
         unsupported("歌单排序")
 }
 
-/** Lewis Melody 用户歌单列表（只读），供音乐库入口使用。 */
-class MelodyUserPlaylistRepository(private val gateway: MelodyGateway) {
+/** Lewis Melody 用户曲库（只读），供音乐库入口使用。当前后端仅提供用户歌单，其余返回空集。 */
+class MelodyUserPlaylistRepository(
+    private val gateway: MelodyGateway
+) : PlatformLibraryRepository {
+
+    /** 首页货架用的便捷方法：返回 UnifiedPlaylist 列表。 */
     suspend fun userPlaylists(): Result<List<UnifiedPlaylist>> = runCatching {
-        gateway.get("/api/melody/playlist/user", emptyMap(), kotlinx.serialization.builtins.ListSerializer(MelodyPlaylistDto.serializer()))
-            .map { dto ->
+        gateway.get(
+            "/api/melody/playlist/user",
+            emptyMap(),
+            kotlinx.serialization.builtins.ListSerializer(MelodyPlaylistDto.serializer())
+        ).map { dtoList ->
+            dtoList.map { dto ->
                 UnifiedPlaylist(
                     id = PlaylistId.of(MusicPlatform.MELODY, dto.id.toString()),
                     name = dto.name.ifBlank { "(无标题歌单)" },
@@ -227,7 +241,59 @@ class MelodyUserPlaylistRepository(private val gateway: MelodyGateway) {
                     trackCount = dto.trackCount
                 )
             }
+        }
     }
+
+    override fun getUserPlaylists(accountId: AccountId, limit: Int): Flow<Result<List<UnifiedUserPlaylist>>> = flow {
+        runCatching {
+            gateway.get(
+                "/api/melody/playlist/user",
+                emptyMap(),
+                kotlinx.serialization.builtins.ListSerializer(MelodyPlaylistDto.serializer())
+            )
+        }.onSuccess { dtoList ->
+            val items = dtoList.take(limit.coerceAtLeast(1)).map { dto ->
+                UnifiedUserPlaylist(
+                    id = PlaylistId.of(MusicPlatform.MELODY, dto.id.toString()),
+                    name = dto.name.ifBlank { "(无标题歌单)" },
+                    coverUrl = dto.coverImgUrl.orEmpty(),
+                    playCount = 0L,
+                    trackCount = dto.trackCount,
+                    ownerId = accountId,
+                    creator = dto.creator?.takeIf { it.isNotBlank() }?.let { UnifiedCreator(nickname = it) },
+                    isLikedPlaylist = false
+                )
+            }
+            emit(Result.success(items))
+        }.onFailure { emit(Result.failure(it)) }
+    }
+
+    override fun getFavoriteArtists(platform: MusicPlatform): Flow<Result<List<UnifiedArtist>>> =
+        flowOf(Result.success(emptyList()))
+
+    override fun getCollectedAlbums(platform: MusicPlatform, limit: Int): Flow<Result<List<UnifiedCollectedAlbum>>> =
+        flowOf(Result.success(emptyList()))
+
+    override fun getUserRecord(accountId: AccountId, type: Int): Flow<Result<List<UnifiedUserRecordTrack>>> =
+        flowOf(Result.success(emptyList()))
+
+    override fun getUserSubcount(platform: MusicPlatform): Flow<Result<UnifiedUserSubcount>> = flow {
+        runCatching {
+            gateway.get(
+                "/api/melody/playlist/user",
+                emptyMap(),
+                kotlinx.serialization.builtins.ListSerializer(MelodyPlaylistDto.serializer())
+            )
+        }.onSuccess { list ->
+            emit(Result.success(UnifiedUserSubcount(createdPlaylistCount = list.size)))
+        }.onFailure { emit(Result.success(UnifiedUserSubcount())) }
+    }
+
+    override fun updatePlaylistOrder(platform: MusicPlatform, playlistIds: List<PlaylistId>): Flow<Result<Unit>> =
+        unsupported("歌单排序")
+
+    override fun setPlaylistTop(playlistId: PlaylistId, top: Boolean): Flow<Result<Unit>> =
+        unsupported("歌单置顶")
 }
 
 /** Lewis Melody 专辑仓储：详情/曲目只读，订阅不支持。 */

@@ -295,7 +295,8 @@ class PlaylistViewModel(
             state is PlaylistUiState.Error && errorResolver != null ->
                 PlaylistUiState.Error(errorResolver(strings))
             state !is PlaylistUiState.Success -> state
-            state.platform == MusicPlatform.KUGOU -> withKugouUnifiedExternalTracks(state, unifiedEntries, coverMeta)
+            state.platform == MusicPlatform.KUGOU || state.platform == MusicPlatform.MELODY ->
+                withKugouUnifiedExternalTracks(state, unifiedEntries, coverMeta)
             else -> withExternalTracks(state, mergeExternalEntries(entries, unifiedEntries), coverMeta)
         }
         localizeSyntheticPlaylist(resolved, strings)
@@ -585,7 +586,9 @@ class PlaylistViewModel(
         val parsedPlaylist = if (!isAlbum) PlaylistId.parseOrNull(entityId) else null
         val platform = parsedAlbum?.platform ?: parsedPlaylist?.platform
 
-        if (platform != MusicPlatform.KUGOU) {
+        // 酷狗与 Lewis Melody 都走统一曲目路由（PlatformPlaylistRouter/PlatformAlbumRouter），
+        // 数据层 PlaylistContentStore.fetchPlaylist/fetchAlbum 已按 entityId.platform 分发。
+        if (platform != MusicPlatform.KUGOU && platform != MusicPlatform.MELODY) {
             activeStoreKey = null
             setSyntheticError { it.playlist.unsupportedEntityError(entityId) }
             return
@@ -598,7 +601,11 @@ class PlaylistViewModel(
         } ?: return
 
         loadJob = viewModelScope.launch {
-            val enabled = settingsPreferences?.kugouPlatformEnabled?.first() ?: true
+            val enabled = if (platform == MusicPlatform.MELODY) {
+                settingsPreferences?.melodyPlatformEnabled?.first() ?: true
+            } else {
+                settingsPreferences?.kugouPlatformEnabled?.first() ?: true
+            }
             if (!enabled) {
                 activeStoreKey = null
                 setSyntheticError { it.playlist.toastKugouDisabled }
@@ -908,17 +915,17 @@ class PlaylistViewModel(
             return
         }
 
-        // 酷狗专辑
+        // 酷狗 / Lewis Melody 专辑（统一曲目路由）
         if (content.isAlbum) {
             requestedPlaylistId = content.detail.id
             _baseUnifiedTracks.value = content.unifiedTracks
-            songQualityCache?.prefetchTracks(MusicPlatform.KUGOU, content.unifiedTracks)
+            songQualityCache?.prefetchTracks(content.platform, content.unifiedTracks)
             setUiSuccess(
                 PlaylistUiState.Success(
                     playlist = content.detail,
                     isSubscribed = content.detail.subscribed,
                     entityId = (key as PlaylistContentKey.Album).albumId.canonical,
-                    platform = MusicPlatform.KUGOU,
+                    platform = content.platform,
                     artistEntityIds = content.artistEntityIds,
                     albumEntityIds = content.albumEntityIds,
                     trackIdByLegacyId = buildTrackIdMap(content.unifiedTracks)
@@ -927,7 +934,7 @@ class PlaylistViewModel(
             return
         }
 
-        // 酷狗歌单
+        // 酷狗 / Lewis Melody 歌单（统一曲目路由）
         val unifiedPlaylist = content.unifiedPlaylist ?: return
         val playlistId = unifiedPlaylist.id
         val localAtLoad = externalStore.entriesOf(playlistId).first()
@@ -949,14 +956,14 @@ class PlaylistViewModel(
         kugouPlaylistTrackAddedAt = buildKugouTrackAddedAt(baseRemote, kugouPlaylistTrackAddedAt)
         _baseKugouTracks.value = baseRemote
         _baseUnifiedTracks.value = unifiedPlaylist.tracks
-        songQualityCache?.prefetchTracks(MusicPlatform.KUGOU, unifiedPlaylist.tracks)
+        songQualityCache?.prefetchTracks(content.platform, unifiedPlaylist.tracks)
         val (artistIds, albumIds) = buildEntityIdMaps(unifiedPlaylist.tracks, unifiedPlaylist.artists)
         setUiSuccess(
             PlaylistUiState.Success(
                 playlist = displayDetail,
                 isSubscribed = unifiedPlaylist.subscribed,
                 entityId = unifiedPlaylist.id.canonical,
-                platform = MusicPlatform.KUGOU,
+                platform = content.platform,
                 creatorEntityId = unifiedPlaylist.creator?.id?.canonical,
                 artistEntityIds = artistIds,
                 albumEntityIds = albumIds,
