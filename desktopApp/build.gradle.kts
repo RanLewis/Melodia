@@ -60,7 +60,7 @@ tasks.processResources {
 }
 
 // 与 Android 端共用发版参数，保证两端版本号一致
-val desktopVersion = (findProperty("releaseVersionName") as String?) ?: "1.0.0"
+val desktopVersion = (findProperty("releaseVersionName") as String?) ?: "1.1.0"
 
 // jpackage 只接受纯数字版本：预发布版 1.2.3-beta.1 取 1.2.3
 val desktopPackageVersion = desktopVersion.substringBefore('-').also {

@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# 个人定制版版本号：与 release.yml 的 versionCode 公式保持一致（(major*10000+minor*100+patch)*100+99）
+env:
+  PERSONAL_VERSION_NAME: 1.1.0
+  PERSONAL_VERSION_CODE: 1010099
+
 jobs:
   android:
     name: Android APK
@@ -29,7 +34,11 @@ jobs:
 
       # 未配置签名密钥时 build.gradle.kts 自动回退调试签名，assembleRelease 仍产出可安装包
       - name: 构建 Release APK
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: |
+          ./gradlew :app:assembleRelease \
+            -PreleaseVersionName=$PERSONAL_VERSION_NAME \
+            -PreleaseVersionCode=$PERSONAL_VERSION_CODE \
+            --no-daemon
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
@@ -60,7 +69,10 @@ jobs:
       # createDistributable 默认产出 release 分发目录（非 debug）
       # 首次构建按 gradle.properties 下载并校验 libmpv；SMTC 桥接编译失败时跳过，回退全局媒体键
       - name: 构建 Windows Release 分发目录
-        run: ./gradlew :desktopApp:createDistributable --no-daemon
+        run: |
+          ./gradlew :desktopApp:createDistributable \
+            -PreleaseVersionName=$PERSONAL_VERSION_NAME \
+            --no-daemon
 
       - name: 输出 jpackage 日志
         if: failure()
