@@ -164,58 +164,69 @@ class LyricsResolver(
 
     private fun externalLyricsFor(songId: Long, track: ExternalTrack): Flow<Result<ResolvedLyrics>> = flow {
         val useKugou = track.platform == MusicPlatform.KUGOU && isKugouEnabled()
-        val useMelody = track.platform == MusicPlatform.MELODY
-        if (useKugou || useMelody) {
-            val kugouMeta = if (useKugou) kugouMetaOf(songId) else null
-            val rawId = if (useKugou) {
-                kugouMeta?.hash?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: track.hash?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: track.id
-            } else {
-                track.id
-            }
+        if (useKugou) {
+            val kugouMeta = kugouMetaOf(songId)
+            val rawId = kugouMeta?.hash?.trim()?.takeIf { it.isNotEmpty() }
+                ?: track.hash?.trim()?.takeIf { it.isNotEmpty() }
+                ?: track.id
             if (rawId.isNotBlank()) {
-                val trackId = TrackId.of(track.platform, rawId)
-                val effectiveMeta = if (useKugou) {
-                    kugouMeta ?: KugouTrackMeta(
-                        hash = trackId.rawId,
-                        albumId = track.albumId.takeIf { it.isNotBlank() }
-                    )
-                } else null
+                val trackId = TrackId.of(MusicPlatform.KUGOU, rawId)
+                val effectiveMeta = kugouMeta ?: KugouTrackMeta(
+                    hash = trackId.rawId,
+                    albumId = track.albumId.takeIf { it.isNotBlank() }
+                )
                 val platformLines = fetchPlatformLines(trackId, effectiveMeta, track)
                 val filtered = activeFilter()?.online(platformLines) ?: platformLines
                 if (filtered.isNotEmpty()) {
-                    AppLogger.i("LyricsResolver", "${track.platform.displayName}歌曲《${track.name}》命中官方歌词 ${filtered.size} 行")
-                    val source = if (useMelody) LyricsSource.MELODY else LyricsSource.KUGOU
-                    emit(Result.success(ResolvedLyrics(LyricTimeline.prepareLines(filtered), source)))
+                    AppLogger.i("LyricsResolver", "酷狗歌曲《${track.name}》命中官方歌词 ${filtered.size} 行")
+                    emit(Result.success(ResolvedLyrics(LyricTimeline.prepareLines(filtered), LyricsSource.KUGOU)))
                     return@flow
                 }
             }
         }
-        emitAll(
-            onlineLyrics(
-                songId,
-                neteaseId = null,
-                matchNetease = {
-                    try {
-                        matchNeteaseId(track).also {
-                            AppLogger.i("LyricsResolver", "外部歌曲《${track.name}》匹配网易云 id=${it ?: "无"}")
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        AppLogger.w("LyricsResolver", "外部歌曲匹配网易云失败 songId=$songId: ${e.message}")
-                        null
+        // Melody 自建曲库歌词仅作兜底：优先让 QCR / 网易 / AMLL / 插件提供逐字与翻译歌词
+        var hasOnlineLyrics = false
+        var lastOnline: Result<ResolvedLyrics>? = null
+        onlineLyrics(
+            songId,
+            neteaseId = null,
+            matchNetease = {
+                try {
+                    matchNeteaseId(track).also {
+                        AppLogger.i("LyricsResolver", "外部歌曲《${track.name}》匹配网易云 id=${it ?: "无"}")
                     }
-                },
-                readQq = {
-                    readExternalQqLyrics(track).also {
-                        AppLogger.i("LyricsResolver", "外部歌曲《${track.name}》QQ 歌词 ${it.size} 行 时长=${track.durationMs}")
-                    }
-                },
-                external = track
-            )
-        )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.w("LyricsResolver", "外部歌曲匹配网易云失败 songId=$songId: ${e.message}")
+                    null
+                }
+            },
+            readQq = {
+                readExternalQqLyrics(track).also {
+                    AppLogger.i("LyricsResolver", "外部歌曲《${track.name}》QQ 歌词 ${it.size} 行 时长=${track.durationMs}")
+                }
+            },
+            external = track
+        ).collect { result ->
+            lastOnline = result
+            if (result.getOrNull()?.lines.orEmpty().isNotEmpty()) {
+                hasOnlineLyrics = true
+                emit(result)
+            }
+        }
+        if (hasOnlineLyrics) return@flow
+        val rawId = track.id.trim()
+        if (track.platform == MusicPlatform.MELODY && rawId.isNotBlank()) {
+            val platformLines = fetchPlatformLines(TrackId.of(MusicPlatform.MELODY, rawId), null, track)
+            val filtered = activeFilter()?.online(platformLines) ?: platformLines
+            if (filtered.isNotEmpty()) {
+                AppLogger.i("LyricsResolver", "Melody 歌曲《${track.name}》兜底命中自建歌词 ${filtered.size} 行")
+                emit(Result.success(ResolvedLyrics(LyricTimeline.prepareLines(filtered), LyricsSource.MELODY)))
+                return@flow
+            }
+        }
+        emit(lastOnline ?: Result.success(ResolvedLyrics(emptyList(), LyricsSource.LOCAL)))
     }
 
     private suspend fun fetchPlatformLines(

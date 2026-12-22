@@ -1,7 +1,19 @@
 package com.lin0721.linmusic.core.melody
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 // lewis-dash /api/melody/** 的响应信封：{ code, data, message }
 @Serializable
@@ -13,11 +25,38 @@ data class MelodyEnvelope<T>(
 
 // ---- 业务 VO（字段对齐后端 song/album/artist/playlist/search/lyric VO） ----
 
+// 后端 searchSong 直接把 melody_artist.alias（JSON 数组文本）塞进 SongArtistVO.alia，
+// 因此同一字段可能返回字符串数组、JSON 数组文本、单字符串或 null，这里统一兼容。
+private object MelodyFlexibleStringListSerializer : KSerializer<List<String>> {
+    private val delegate = ListSerializer(JsonElement.serializer())
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun serialize(encoder: Encoder, value: List<String>) {
+        encoder.encodeSerializableValue(ListSerializer(String.serializer()), value)
+    }
+
+    override fun deserialize(decoder: Decoder): List<String> {
+        val jsonDecoder = decoder as? JsonDecoder ?: return emptyList()
+        return when (val element = jsonDecoder.decodeJsonElement()) {
+            is JsonArray -> element.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { s -> s.isNotBlank() } }
+            is JsonPrimitive -> {
+                val raw = element.content
+                if (raw.isBlank() || raw == "null") return emptyList()
+                runCatching { Json.decodeFromString(ListSerializer(String.serializer()), raw) }
+                    .getOrElse { listOf(raw) }
+            }
+            else -> emptyList()
+        }
+    }
+}
+
 @Serializable
 data class MelodyArtistDto(
     val id: Long = 0L,
     val name: String = "",
+    @Serializable(with = MelodyFlexibleStringListSerializer::class)
     val alia: List<String> = emptyList(),
+    @Serializable(with = MelodyFlexibleStringListSerializer::class)
     val alias: List<String> = emptyList()
 )
 

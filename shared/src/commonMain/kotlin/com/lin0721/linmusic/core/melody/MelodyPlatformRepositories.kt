@@ -52,6 +52,20 @@ class MelodyPlatformSearchRepository(
     private val gateway: MelodyGateway
 ) : PlatformSearchRepository {
 
+    private fun searchParams(keyword: String, backendType: Int, offset: Int, limit: Int): Map<String, Any?> = mapOf(
+        "keyword" to keyword,
+        "type" to backendType,
+        "offset" to offset.coerceAtLeast(0),
+        "limit" to limit.coerceIn(1, 100)
+    )
+
+    private suspend fun fetchSearch(keyword: String, backendType: Int, offset: Int, limit: Int): MelodySearchDto =
+        gateway.get(
+            "/api/melody/search",
+            searchParams(keyword, backendType, offset, limit),
+            MelodySearchDto.serializer()
+        )
+
     override fun search(
         platform: MusicPlatform,
         keyword: String,
@@ -59,31 +73,73 @@ class MelodyPlatformSearchRepository(
         offset: Int,
         limit: Int
     ): Flow<Result<UnifiedSearchPageResult>> = flow {
+        if (type == UnifiedSearchType.RADIO || type == UnifiedSearchType.PROGRAM) {
+            emit(Result.failure(UnsupportedOperationException("Lewis Melody 不支持播客/电台搜索")))
+            return@flow
+        }
+        if (type == UnifiedSearchType.COMPLEX) {
+            // 自建后端只有分类型搜索，综合页合并四类结果，对齐网易云 eapi 的综合同页展示
+            runCatching {
+                val artists = fetchSearch(keyword, MELODY_TYPE_ARTIST, offset, limit)
+                val albums = fetchSearch(keyword, MELODY_TYPE_ALBUM, offset, limit)
+                val playlists = fetchSearch(keyword, MELODY_TYPE_PLAYLIST, offset, limit)
+                val songs = fetchSearch(keyword, MELODY_TYPE_SONG, offset, limit)
+                val items = buildList<UnifiedSearchResultItem> {
+                    artists.artists.orEmpty().forEach {
+                        add(UnifiedSearchResultItem.ArtistItem(it.toUnifiedArtist(), MusicPlatform.MELODY))
+                    }
+                    albums.albums.orEmpty().forEach {
+                        add(UnifiedSearchResultItem.AlbumItem(it.toUnifiedAlbum(), MusicPlatform.MELODY))
+                    }
+                    playlists.playlists.orEmpty().forEach {
+                        add(UnifiedSearchResultItem.PlaylistItem(it.toUnifiedPlaylist()))
+                    }
+                    songs.songs.orEmpty().forEach {
+                        add(UnifiedSearchResultItem.SongItem(it.toUnifiedTrack()))
+                    }
+                }
+                val fetched = items.size
+                val nextOffset = offset.coerceAtLeast(0) + limit.coerceIn(1, 100)
+                UnifiedSearchPageResult(
+                    platform = MusicPlatform.MELODY,
+                    items = items,
+                    totalCount = songs.total.toInt().takeIf { it > 0 } ?: fetched,
+                    hasMore = fetched > 0 && (
+                        nextOffset < songs.total || nextOffset < artists.total ||
+                            nextOffset < albums.total || nextOffset < playlists.total
+                        ),
+                    rawFetchedCount = fetched
+                )
+            }.onSuccess { emit(Result.success(it)) }.onFailure { emit(Result.failure(it)) }
+            return@flow
+        }
         val backendType = when (type) {
-            UnifiedSearchType.SONG, UnifiedSearchType.COMPLEX, UnifiedSearchType.LYRIC -> MELODY_TYPE_SONG
+            UnifiedSearchType.SONG, UnifiedSearchType.LYRIC -> MELODY_TYPE_SONG
             UnifiedSearchType.ARTIST -> MELODY_TYPE_ARTIST
             UnifiedSearchType.ALBUM -> MELODY_TYPE_ALBUM
             UnifiedSearchType.PLAYLIST -> MELODY_TYPE_PLAYLIST
-            UnifiedSearchType.RADIO, UnifiedSearchType.PROGRAM -> {
-                emit(Result.failure(UnsupportedOperationException("Lewis Melody 不支持播客/电台搜索")))
-                return@flow
-            }
+            UnifiedSearchType.COMPLEX, UnifiedSearchType.RADIO, UnifiedSearchType.PROGRAM -> error("unreachable")
         }
         runCatching {
-            gateway.get(
-                "/api/melody/search",
-                mapOf(
-                    "keyword" to keyword,
-                    "type" to backendType,
-                    "offset" to offset.coerceAtLeast(0),
-                    "limit" to limit.coerceIn(1, 100)
-                ),
-                MelodySearchDto.serializer()
-            )
+            fetchSearch(keyword, backendType, offset, limit)
         }.onSuccess { dto ->
             val items = buildList<UnifiedSearchResultItem> {
                 when (backendType) {
-                    MELODY_TYPE_SONG -> dto.songs.orEmpty().forEach { add(UnifiedSearchResultItem.SongItem(it.toUnifiedTrack())) }
+                    MELODY_TYPE_SONG -> dto.songs.orEmpty().forEach { song ->
+                        val track = song.toUnifiedTrack()
+                        add(
+                            if (type == UnifiedSearchType.LYRIC) {
+                                // 后端未提供歌词片段，退化为可点播的歌词结果行，避免歌词页报错
+                                UnifiedSearchResultItem.LyricItem(
+                                    track = track,
+                                    matchedLyric = "",
+                                    highlightText = keyword
+                                )
+                            } else {
+                                UnifiedSearchResultItem.SongItem(track)
+                            }
+                        )
+                    }
                     MELODY_TYPE_ARTIST -> dto.artists.orEmpty().forEach {
                         add(UnifiedSearchResultItem.ArtistItem(it.toUnifiedArtist(), MusicPlatform.MELODY))
                     }
