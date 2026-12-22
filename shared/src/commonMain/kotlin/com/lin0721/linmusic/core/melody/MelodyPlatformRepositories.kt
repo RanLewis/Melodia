@@ -230,17 +230,15 @@ class MelodyUserPlaylistRepository(
             "/api/melody/playlist/user",
             emptyMap(),
             kotlinx.serialization.builtins.ListSerializer(MelodyPlaylistDto.serializer())
-        ).map { dtoList ->
-            dtoList.map { dto ->
-                UnifiedPlaylist(
-                    id = PlaylistId.of(MusicPlatform.MELODY, dto.id.toString()),
-                    name = dto.name.ifBlank { "(无标题歌单)" },
-                    coverUrl = dto.coverImgUrl.orEmpty(),
-                    creator = dto.creator?.takeIf { it.isNotBlank() }?.let { UnifiedCreator(nickname = it) },
-                    subscribed = dto.subscribed,
-                    trackCount = dto.trackCount
-                )
-            }
+        ).map { dto ->
+            UnifiedPlaylist(
+                id = PlaylistId.of(MusicPlatform.MELODY, dto.id.toString()),
+                name = dto.name.ifBlank { "(无标题歌单)" },
+                coverUrl = dto.coverImgUrl.orEmpty(),
+                creator = dto.creator?.takeIf { it.isNotBlank() }?.let { UnifiedCreator(nickname = it) },
+                subscribed = dto.subscribed,
+                trackCount = dto.trackCount
+            )
         }
     }
 
