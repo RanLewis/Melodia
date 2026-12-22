@@ -70,7 +70,8 @@ val platformRouterModule = module {
         PlatformSessionRegistry(
             providers = listOfNotNull(
                 get<NeteaseAuthProvider>(),
-                getOrNull<KugouAuthProvider>()
+                getOrNull<KugouAuthProvider>(),
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyAuthProvider>()
             )
         )
     }

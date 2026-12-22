@@ -1,5 +1,6 @@
 package com.lin0721.linmusic.di
 
+import com.lin0721.linmusic.core.melody.MelodyAuthProvider
 import com.lin0721.linmusic.core.melody.MelodyGateway
 import com.lin0721.linmusic.core.melody.MelodyPlaybackProvider
 import com.lin0721.linmusic.core.melody.MelodyPlatformAlbumRepository
@@ -15,6 +16,7 @@ import org.koin.dsl.module
  */
 val melodyModule = module {
     single { MelodyGateway(get()) }
+    single { MelodyAuthProvider(get(), get()) }
     single { MelodyPlaybackProvider(get()) }
     single { MelodyPlatformSearchRepository(get()) }
     single { MelodyPlatformPlaylistRepository(get()) }

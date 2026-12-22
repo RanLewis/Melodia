@@ -53,6 +53,8 @@ class DesktopAppState(
     var showKugouLogin by mutableStateOf(false)
     // 酷狗登录弹窗以「添加帐号」模式打开
     var kugouLoginAddAccount by mutableStateOf(false)
+    // Lewis Melody 连接弹窗（地址+密码复用拦截器设置）
+    var showMelodyConnect by mutableStateOf(false)
 
     // 非空时显示分享卡片对话框；song 为 null 时分享当前正在播放的歌曲
     var shareCardTarget by mutableStateOf<ShareCardTarget?>(null)

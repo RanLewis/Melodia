@@ -1,6 +1,7 @@
 package com.lin0721.linmusic.desktop.ui.settings
 
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.preferences.PlayerButton
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayout
@@ -630,6 +631,23 @@ internal fun settingsEntries(
                 group = S.desktop.accountKugouConfigGroup
             ) {
                 SettingSwitch(kugouPlatformEnabled, onChange = common::updateKugouPlatformEnabled)
+            }
+        )
+        add(
+            rowEntry(
+                key = "melodyPlatformEnabled",
+                category = SettingsCategory.Account,
+                title = "启用 Lewis Melody 平台",
+                subtitle = "自建曲库作为独立平台，地址与密码在「拦截器」设置中配置",
+                keywords = listOf("melody", "lewis", S.desktop.kwEnableLabel, S.desktop.kwToggleLabel, S.desktop.kwPlatformLabel),
+                group = S.desktop.accountKugouConfigGroup
+            ) {
+                val prefs = remember { org.koin.mp.KoinPlatform.getKoin().get<com.lin0721.linmusic.core.preferences.SettingsPreferences>() }
+                val melodyEnabled by prefs.melodyPlatformEnabled.collectAsState()
+                val scope = rememberCoroutineScope()
+                SettingSwitch(melodyEnabled, onChange = { enabled ->
+                    scope.launch { prefs.saveMelodyPlatformEnabled(enabled) }
+                })
             }
         )
         add(

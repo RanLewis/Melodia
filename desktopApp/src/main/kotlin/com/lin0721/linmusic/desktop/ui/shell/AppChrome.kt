@@ -72,6 +72,7 @@ internal fun WindowScope.AppTitleBar(
     val activeNeteaseAccount by deps.userPreferences.activeAccountOf(MusicPlatform.NETEASE).collectAsState(initial = null)
     val activeKugouAccount by deps.userPreferences.activeAccountOf(MusicPlatform.KUGOU).collectAsState(initial = null)
     val kugouPlatformEnabled by deps.settingsPreferences.kugouPlatformEnabled.collectAsState(initial = true)
+    val melodyPlatformEnabled by deps.settingsPreferences.melodyPlatformEnabled.collectAsState(initial = true)
     val browsePlatform by deps.homeViewModel.browsePlatform.collectAsState()
     val capabilities = PlatformCapabilities.of(browsePlatform)
     val titleBarLayout by deps.desktopSettingsViewModel.titleBarLayout.collectAsState()
@@ -91,11 +92,12 @@ internal fun WindowScope.AppTitleBar(
             activeNeteaseAccount != null,
             kugouPlatformEnabled,
             isLocalMode = isLocalMode,
+            melodyEnabled = melodyPlatformEnabled,
             common = common
         )
     }
-    val addablePlatforms = remember(allAccounts, kugouPlatformEnabled) {
-        addableAccountPlatforms(allAccounts, kugouPlatformEnabled)
+    val addablePlatforms = remember(allAccounts, kugouPlatformEnabled, melodyPlatformEnabled) {
+        addableAccountPlatforms(allAccounts, kugouPlatformEnabled, melodyPlatformEnabled)
     }
     var pendingSwitch by remember { mutableStateOf<AccountMenuEntry?>(null) }
     var pendingEnterLocal by remember { mutableStateOf(false) }
@@ -282,12 +284,16 @@ internal fun WindowScope.AppTitleBar(
         },
         onAddAccount = { platform ->
             val hasAccounts = allAccounts.any { it.platform == platform }
-            if (platform == MusicPlatform.KUGOU) {
-                state.kugouLoginAddAccount = hasAccounts
-                state.showKugouLogin = true
-            } else {
-                state.loginAddAccount = hasAccounts
-                state.showLogin = true
+            when (platform) {
+                MusicPlatform.KUGOU -> {
+                    state.kugouLoginAddAccount = hasAccounts
+                    state.showKugouLogin = true
+                }
+                MusicPlatform.MELODY -> state.showMelodyConnect = true
+                else -> {
+                    state.loginAddAccount = hasAccounts
+                    state.showLogin = true
+                }
             }
         },
         onLogoutAccount = { accountId ->

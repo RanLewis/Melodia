@@ -486,6 +486,7 @@ val desktopPlatformModule = module {
 val desktopViewModelModule = module {
     singleOf(::LoginViewModel)
     single { KugouLoginViewModel(get<KugouAuthProvider>(), get(), get()) }
+    single { com.lin0721.linmusic.core.melody.MelodyLoginViewModel(get(), get(), get(), get(), get()) }
     single {
         HomeViewModel(
             syncProfileAfterLoginUseCase = get(),
@@ -512,6 +513,7 @@ val desktopViewModelModule = module {
             platformPlaylistRouter = getOrNull(),
             platformAlbumRouter = getOrNull(),
             platformLibraryRepository = getOrNull(),
+            melodyUserPlaylistRepository = getOrNull(),
             externalStore = getOrNull(),
             recentStore = getOrNull(),
             libraryListStore = getOrNull()

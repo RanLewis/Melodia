@@ -31,6 +31,7 @@ import com.lin0721.linmusic.core.ui.components.displayName
 import com.lin0721.linmusic.core.ui.components.rememberAccountSwitchController
 import com.lin0721.linmusic.core.kugou.KugouClientMode
 import com.lin0721.linmusic.core.ui.components.KugouLoginBottomSheet
+import com.lin0721.linmusic.core.ui.components.MelodyConnectSheet
 import com.lin0721.linmusic.core.ui.components.MelodiaButton
 import com.lin0721.linmusic.core.ui.components.MelodiaDragHandle
 import com.lin0721.linmusic.core.ui.components.MelodiaOutlinedButton
@@ -51,6 +52,7 @@ fun MultiPlatformAccountSettingsView(viewModel: SettingsViewModel) {
     val currentPlatform by viewModel.currentPlatform.collectAsStateWithLifecycle()
     val activeNetease by viewModel.activeNeteaseAccount.collectAsStateWithLifecycle()
     val kugouPlatformEnabled by viewModel.kugouPlatformEnabled.collectAsStateWithLifecycle()
+    val melodyPlatformEnabled by viewModel.melodyPlatformEnabled.collectAsStateWithLifecycle()
     val kugouClientMode by viewModel.kugouClientMode.collectAsStateWithLifecycle()
     val switchController = rememberAccountSwitchController()
 
@@ -58,6 +60,7 @@ fun MultiPlatformAccountSettingsView(viewModel: SettingsViewModel) {
     var showNeteaseLoginSheet by remember { mutableStateOf(false) }
     var showNeteaseWebLogin by remember { mutableStateOf(false) }
     var showKugouLoginSheet by remember { mutableStateOf(false) }
+    var showMelodyConnectSheet by remember { mutableStateOf(false) }
     var showModeSheet by remember { mutableStateOf(false) }
     val hasNeteaseAccount = allAccounts.any { it.platform == MusicPlatform.NETEASE }
     val hasKugouAccount = allAccounts.any { it.platform == MusicPlatform.KUGOU }
@@ -104,6 +107,13 @@ fun MultiPlatformAccountSettingsView(viewModel: SettingsViewModel) {
                     },
                     onClick = { showModeSheet = true }
                 )
+                HorizontalDivider(color = MelodiaColors.Divider)
+                SettingsSwitchRow(
+                    title = "启用 Lewis Melody 平台",
+                    subtitle = "自建曲库作为独立平台，地址与密码在「拦截器」设置中配置",
+                    checked = melodyPlatformEnabled,
+                    onCheckedChange = viewModel::updateMelodyPlatformEnabled
+                )
             }
         }
     }
@@ -113,10 +123,15 @@ fun MultiPlatformAccountSettingsView(viewModel: SettingsViewModel) {
     if (showAddAccountPicker) {
         AddAccountPlatformSheet(
             showKugou = kugouPlatformEnabled,
+            showMelody = melodyPlatformEnabled,
             onDismiss = { showAddAccountPicker = false },
             onPick = { platform ->
                 showAddAccountPicker = false
-                if (platform == MusicPlatform.KUGOU) showKugouLoginSheet = true else showNeteaseLoginSheet = true
+                when (platform) {
+                    MusicPlatform.KUGOU -> showKugouLoginSheet = true
+                    MusicPlatform.MELODY -> showMelodyConnectSheet = true
+                    else -> showNeteaseLoginSheet = true
+                }
             }
         )
     }
@@ -160,6 +175,16 @@ fun MultiPlatformAccountSettingsView(viewModel: SettingsViewModel) {
                 ToastManager.showToast(common.kugouLoggedInToast(account.nickname.ifBlank { account.effectivePlatformUid }))
             },
             addAccount = hasKugouAccount
+        )
+    }
+
+    if (showMelodyConnectSheet) {
+        MelodyConnectSheet(
+            onDismiss = { showMelodyConnectSheet = false },
+            onConnected = { name ->
+                showMelodyConnectSheet = false
+                ToastManager.showToast("已连接 Lewis Melody：$name")
+            }
         )
     }
 

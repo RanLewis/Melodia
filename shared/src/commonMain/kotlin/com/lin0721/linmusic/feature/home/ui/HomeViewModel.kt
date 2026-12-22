@@ -132,6 +132,7 @@ class HomeViewModel(
     private val platformPlaylistRouter: PlatformPlaylistRouter? = null,
     private val platformAlbumRouter: PlatformAlbumRouter? = null,
     private val platformLibraryRepository: PlatformLibraryRepository? = null,
+    private val melodyUserPlaylistRepository: com.lin0721.linmusic.core.melody.MelodyUserPlaylistRepository? = null,
     private val externalStore: PlaylistExternalTrackStore? = null,
     private val recentStore: RecentStore? = null,
     private val libraryListStore: LibraryListStore? = null,
@@ -149,9 +150,14 @@ class HomeViewModel(
 
     private val effectiveBrowsePlatformFlow = combine(
         userPreferences.currentPlatform,
-        settingsPreferences.kugouPlatformEnabled
-    ) { platform, kugouEnabled ->
-        if (platform == MusicPlatform.KUGOU && !kugouEnabled) MusicPlatform.NETEASE else platform
+        settingsPreferences.kugouPlatformEnabled,
+        settingsPreferences.melodyPlatformEnabled
+    ) { platform, kugouEnabled, melodyEnabled ->
+        when {
+            platform == MusicPlatform.KUGOU && !kugouEnabled -> MusicPlatform.NETEASE
+            platform == MusicPlatform.MELODY && !melodyEnabled -> MusicPlatform.NETEASE
+            else -> platform
+        }
     }.distinctUntilChanged()
 
     // 当前首页浏览平台，受 kugouPlatformEnabled 总开关门控
@@ -392,6 +398,8 @@ class HomeViewModel(
                     loadHomeData(refresh = false)
                 } else if (event.platform == MusicPlatform.KUGOU && resolveEffectiveBrowsePlatform() == MusicPlatform.KUGOU) {
                     loadHomeData(refresh = true)
+                } else if (event.platform == MusicPlatform.MELODY && resolveEffectiveBrowsePlatform() == MusicPlatform.MELODY) {
+                    loadHomeData(refresh = true)
                 } else if (event.platform == MusicPlatform.NETEASE && resolveEffectiveBrowsePlatform() == MusicPlatform.NETEASE) {
                     loadHomeData(refresh = true)
                 }
@@ -403,7 +411,12 @@ class HomeViewModel(
         val raw = userPreferences.currentPlatform.first()
         if (raw == MusicPlatform.LOCAL) return MusicPlatform.LOCAL
         val kugouEnabled = settingsPreferences.kugouPlatformEnabled.first()
-        return if (raw == MusicPlatform.KUGOU && kugouEnabled) MusicPlatform.KUGOU else MusicPlatform.NETEASE
+        val melodyEnabled = settingsPreferences.melodyPlatformEnabled.first()
+        return when {
+            raw == MusicPlatform.KUGOU && kugouEnabled -> MusicPlatform.KUGOU
+            raw == MusicPlatform.MELODY && melodyEnabled -> MusicPlatform.MELODY
+            else -> MusicPlatform.NETEASE
+        }
     }
 
     // 一键收藏到“已点赞的歌曲”
@@ -489,6 +502,17 @@ class HomeViewModel(
     private suspend fun fetchOnlineHomeFeedData(refresh: Boolean): Result<HomeFeedData> = try {
         val targetPlatform = resolveEffectiveBrowsePlatform()
         val discoverRouter = platformDiscoverRouter
+        if (targetPlatform == MusicPlatform.MELODY) {
+            val playlists = runCatchingCancellable {
+                melodyUserPlaylistRepository?.userPlaylists()?.getOrNull().orEmpty()
+            }.getOrDefault(emptyList())
+            return Result.success(
+                HomeFeedData(
+                    browsePlatform = MusicPlatform.MELODY,
+                    melodyPlaylists = playlists
+                )
+            )
+        }
         if (targetPlatform == MusicPlatform.KUGOU && discoverRouter != null) {
             coroutineScope {
                 val feedDeferred = async {
@@ -1232,8 +1256,30 @@ class HomeViewModel(
         return when (data.browsePlatform) {
             MusicPlatform.LOCAL -> emptyList()
             MusicPlatform.KUGOU -> buildKugouSections(data, showRecentPlay, kugouPlaylists, externalBundle)
+            MusicPlatform.MELODY -> buildMelodySections(data)
             else -> buildNeteaseSections(data, showRecentPlay, neteasePlaylists, neteaseProfile, externalBundle)
         }
+    }
+
+    // Lewis Melody 首页：把后端曲库歌单铺成一组可点开的货架
+    private fun buildMelodySections(data: HomeFeedData): List<HomeSection> {
+        if (data.melodyPlaylists.isEmpty()) return emptyList()
+        return listOf(
+            HomeSection.Shelf(
+                blockCode = "melody_playlists",
+                title = "Lewis Melody 曲库歌单",
+                cards = data.melodyPlaylists.map { playlist ->
+                    HomeSectionCard(
+                        platform = MusicPlatform.MELODY,
+                        entityId = playlist.id.canonical,
+                        kind = HomeCardKind.PLAYLIST,
+                        title = playlist.name,
+                        coverUrl = playlist.coverUrl,
+                        caption = playlist.creator?.nickname.orEmpty()
+                    )
+                }
+            )
+        )
     }
 
     private fun buildNeteaseSections(

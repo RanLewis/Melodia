@@ -815,4 +815,18 @@ private fun DesktopLoginDialogsHost(
             addAccount = state.kugouLoginAddAccount
         )
     }
+
+    if (state.showMelodyConnect) {
+        val melodyConnectVm = remember { org.koin.mp.KoinPlatform.getKoin().get<com.lin0721.linmusic.core.melody.MelodyLoginViewModel>() }
+        com.lin0721.linmusic.desktop.ui.login.MelodyConnectDialog(
+            viewModel = melodyConnectVm,
+            onConnected = { account ->
+                state.showMelodyConnect = false
+                appScope.launch { deps.userPreferences.setOnboardingCompleted() }
+                val name = account.nickname.ifBlank { account.effectivePlatformUid }
+                state.showMessage("已连接 Lewis Melody：$name")
+            },
+            onDismiss = { state.showMelodyConnect = false }
+        )
+    }
 }

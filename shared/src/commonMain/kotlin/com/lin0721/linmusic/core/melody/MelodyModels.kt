@@ -167,3 +167,16 @@ data class MelodyAccountDto(
     val userId: Long = 0L,
     val avatarUrl: String = ""
 )
+
+// 后端 /api/melody/auth/nuser/account/get 返回 { account, profile }
+@Serializable
+data class MelodyAccountProfileDto(
+    val userId: Long = 0L,
+    val nickname: String = "",
+    val avatarUrl: String = ""
+)
+
+@Serializable
+data class MelodyAccountResponseDto(
+    val profile: MelodyAccountProfileDto = MelodyAccountProfileDto()
+)

@@ -28,7 +28,7 @@ internal data class AccountMenuEntry(
     val isGuest: Boolean get() = accountId == null
 }
 
-internal val AccountMenuPlatforms = listOf(MusicPlatform.NETEASE, MusicPlatform.KUGOU)
+internal val AccountMenuPlatforms = listOf(MusicPlatform.NETEASE, MusicPlatform.KUGOU, MusicPlatform.MELODY)
 
 // 无活跃网易账号时游客项置顶；酷狗关闭时隐藏酷狗账号
 internal fun buildAccountMenuEntries(
@@ -37,9 +37,14 @@ internal fun buildAccountMenuEntries(
     hasActiveNetease: Boolean,
     kugouEnabled: Boolean,
     isLocalMode: Boolean = false,
+    melodyEnabled: Boolean = true,
     common: CommonStrings = AppI18n.current.common
 ): List<AccountMenuEntry> {
-    val visible = accounts.filter { it.platform in AccountMenuPlatforms && (kugouEnabled || it.platform != MusicPlatform.KUGOU) }
+    val visible = accounts.filter {
+        it.platform in AccountMenuPlatforms &&
+            (kugouEnabled || it.platform != MusicPlatform.KUGOU) &&
+            (melodyEnabled || it.platform != MusicPlatform.MELODY)
+    }
     val guest = if (!hasActiveNetease) {
         listOf(
             AccountMenuEntry(
@@ -59,6 +64,7 @@ internal fun buildAccountMenuEntries(
         val platformFull = when (account.platform) {
             MusicPlatform.NETEASE -> common.platformNeteaseFull
             MusicPlatform.KUGOU -> common.platformKugouFull
+            MusicPlatform.MELODY -> "Lewis Melody"
             else -> account.platform.displayName
         }
         AccountMenuEntry(
@@ -79,19 +85,26 @@ internal fun needsSwitchConfirm(target: AccountMenuEntry, currentPlatform: Music
     !target.isCurrent && target.platform != currentPlatform
 
 // 可添加账号的平台：未达上限且平台已启用
-internal fun addableAccountPlatforms(accounts: List<StoredAccount>, kugouEnabled: Boolean): List<MusicPlatform> =
+internal fun addableAccountPlatforms(
+    accounts: List<StoredAccount>,
+    kugouEnabled: Boolean,
+    melodyEnabled: Boolean = true
+): List<MusicPlatform> =
     AccountMenuPlatforms.filter { platform ->
         (kugouEnabled || platform != MusicPlatform.KUGOU) &&
+            (melodyEnabled || platform != MusicPlatform.MELODY) &&
             accounts.count { it.platform == platform } < UserPreferences.MAX_ACCOUNTS
     }
 
 internal fun platformBrandColor(platform: MusicPlatform): Color = when (platform) {
     MusicPlatform.KUGOU -> KugouBrandColor
+    MusicPlatform.MELODY -> MelodyBrandColor
     else -> NeteaseBrandColor
 }
 
 private val NeteaseBrandColor = Color(0xFFE60026)
 private val KugouBrandColor = Color(0xFF2979FF)
+private val MelodyBrandColor = Color(0xFF6C5CE7)
 
 // 平台品牌色圆点，用作账号徽标与登录按钮标识
 @Composable

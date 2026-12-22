@@ -12,6 +12,7 @@ class PlatformEnablement(
         checker = { platform ->
             when (platform) {
                 MusicPlatform.KUGOU -> settingsPreferences?.kugouPlatformEnabled?.first() ?: true
+                MusicPlatform.MELODY -> settingsPreferences?.melodyPlatformEnabled?.first() ?: true
                 else -> true
             }
         }

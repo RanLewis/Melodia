@@ -92,6 +92,7 @@ import com.lin0721.linmusic.core.ui.components.PlaylistCollectSheet
 import com.lin0721.linmusic.core.ui.components.LoginBottomSheet
 import com.lin0721.linmusic.core.ui.components.AccountSwitchConfirmDialog
 import com.lin0721.linmusic.core.ui.components.AddAccountPlatformSheet
+import com.lin0721.linmusic.core.ui.components.MelodyConnectSheet
 import com.lin0721.linmusic.core.ui.components.ProfileSidebar
 import com.lin0721.linmusic.core.ui.components.rememberAccountSwitchController
 import com.lin0721.linmusic.core.ui.components.WebViewLoginScreen
@@ -424,6 +425,7 @@ fun MelodiaApp() {
     val currentAccountId by userPreferences.currentAccountId.collectAsStateWithLifecycle(initialValue = null)
     val accountSwitchController = rememberAccountSwitchController()
     var showAddAccountPicker by remember { mutableStateOf(false) }
+    var showMelodyConnectSheet by remember { mutableStateOf(false) }
     var kugouLoginAddAccount by remember { mutableStateOf(false) }
     val conversationPreview by conversationPreviewStore.state.collectAsStateWithLifecycle()
     val sessionMonitor: SessionMonitor = koinInject()
@@ -1552,12 +1554,16 @@ fun MelodiaApp() {
                 onDismiss = { showAddAccountPicker = false },
                 onPick = { platform ->
                     showAddAccountPicker = false
-                    if (platform == MusicPlatform.KUGOU) {
-                        kugouLoginAddAccount = allAccounts.any { it.platform == MusicPlatform.KUGOU }
-                        showKugouLoginSheet = true
-                    } else {
-                        sidebarLoginAddAccount = allAccounts.any { it.platform == MusicPlatform.NETEASE }
-                        showSidebarLoginSheet = true
+                    when (platform) {
+                        MusicPlatform.KUGOU -> {
+                            kugouLoginAddAccount = allAccounts.any { it.platform == MusicPlatform.KUGOU }
+                            showKugouLoginSheet = true
+                        }
+                        MusicPlatform.MELODY -> showMelodyConnectSheet = true
+                        else -> {
+                            sidebarLoginAddAccount = allAccounts.any { it.platform == MusicPlatform.NETEASE }
+                            showSidebarLoginSheet = true
+                        }
                     }
                 }
             )
@@ -1578,6 +1584,16 @@ fun MelodiaApp() {
                             account.nickname.ifBlank { account.effectivePlatformUid }
                         )
                     )
+                }
+            )
+        }
+
+        if (showMelodyConnectSheet) {
+            MelodyConnectSheet(
+                onDismiss = { showMelodyConnectSheet = false },
+                onConnected = { name ->
+                    showMelodyConnectSheet = false
+                    ToastManager.showToast("已连接 Lewis Melody：$name")
                 }
             )
         }

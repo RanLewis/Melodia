@@ -985,10 +985,15 @@ class SettingsViewModel(
     val isLocalMode = userPreferences.currentPlatform.map { it == MusicPlatform.LOCAL }.asState(false)
     val activeNeteaseAccount = userPreferences.activeAccountOf(MusicPlatform.NETEASE).asState(null)
     val kugouPlatformEnabled = settingsPreferences.kugouPlatformEnabled.asState(true)
+    val melodyPlatformEnabled = settingsPreferences.melodyPlatformEnabled.asState(true)
     val kugouClientMode = settingsPreferences.kugouClientMode.asState(KugouClientMode.LITE)
 
     fun updateKugouPlatformEnabled(enabled: Boolean) = launchSave {
         settingsPreferences.saveKugouPlatformEnabled(enabled)
+    }
+
+    fun updateMelodyPlatformEnabled(enabled: Boolean) = launchSave {
+        settingsPreferences.saveMelodyPlatformEnabled(enabled)
     }
 
     fun updateKugouClientMode(mode: KugouClientMode) {

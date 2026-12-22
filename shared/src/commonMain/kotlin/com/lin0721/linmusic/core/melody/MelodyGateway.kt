@@ -127,6 +127,15 @@ class MelodyGateway(
         decoder: KSerializer<T>
     ): T = requestWithAuth(effectiveBaseUrl() + path, bodyJson.toRequestBody(JSON_MEDIA), decoder, retried = false)
 
+    /** 后端账号资料，用于生成 Melody 平台账号；带 401 重登重放。 */
+    suspend fun fetchAccount(): MelodyAccountResponseDto =
+        get("/api/melody/auth/nuser/account/get", emptyMap(), MelodyAccountResponseDto.serializer())
+
+    /** 校验地址/密码是否可连接（触发一次登录），成功返回 true。 */
+    suspend fun verifyConnection(): Result<Unit> = runCatching {
+        ensureToken(force = true)
+    }
+
     private suspend fun buildUrl(path: String, params: Map<String, Any?>): String {
         val base = effectiveBaseUrl()
         if (params.isEmpty()) return base + path

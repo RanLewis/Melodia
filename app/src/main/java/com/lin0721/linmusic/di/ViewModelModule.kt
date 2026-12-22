@@ -81,6 +81,7 @@ val viewModelModule = module {
             platformPlaylistRouter = getOrNull(),
             platformAlbumRouter = getOrNull(),
             platformLibraryRepository = getOrNull(),
+            melodyUserPlaylistRepository = getOrNull(),
             externalStore = getOrNull(),
             recentStore = getOrNull(),
             libraryListStore = getOrNull()
@@ -242,6 +243,7 @@ val viewModelModule = module {
     single { OnboardingCoverSource.fromRepository(get(), File(androidContext().cacheDir, "onboarding_covers.json")) }
     viewModelOf(::OnboardingViewModel)
     viewModel { KugouLoginViewModel(get<KugouAuthProvider>(), get(), get()) }
+    viewModel { com.lin0721.linmusic.core.melody.MelodyLoginViewModel(get(), get(), get(), get(), get()) }
 
     viewModelOf(::MessageViewModel)
     viewModelOf(::PrivateChatViewModel)

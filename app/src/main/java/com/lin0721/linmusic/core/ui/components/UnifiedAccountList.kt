@@ -68,20 +68,24 @@ import org.koin.compose.koinInject
 internal object PlatformBrand {
     val NeteaseRed = Color(0xFFE60026)
     val KugouBlue = Color(0xFF2979FF)
+    val MelodyPurple = Color(0xFF6C5CE7)
 
     fun color(platform: MusicPlatform): Color = when (platform) {
         MusicPlatform.KUGOU -> KugouBlue
+        MusicPlatform.MELODY -> MelodyPurple
         else -> NeteaseRed
     }
 
     fun label(platform: MusicPlatform, common: CommonStrings = AppI18n.current.common): String = when (platform) {
         MusicPlatform.KUGOU -> common.platformKugou
+        MusicPlatform.MELODY -> platform.displayName
         else -> common.platformNetease
     }
 
     fun fullName(platform: MusicPlatform, common: CommonStrings = AppI18n.current.common): String = when (platform) {
         MusicPlatform.KUGOU -> common.platformKugouFull
         MusicPlatform.NETEASE -> common.platformNeteaseFull
+        MusicPlatform.MELODY -> "Lewis Melody"
         else -> platform.displayName
     }
 }
@@ -221,6 +225,7 @@ fun AccountSwitchConfirmDialog(controller: AccountSwitchController) {
 @Composable
 fun AddAccountPlatformSheet(
     showKugou: Boolean,
+    showMelody: Boolean = true,
     onDismiss: () -> Unit,
     onPick: (MusicPlatform) -> Unit
 ) {
@@ -246,7 +251,11 @@ fun AddAccountPlatformSheet(
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(horizontal = MelodiaSpacing.lg, vertical = MelodiaSpacing.sm)
             )
-            val platforms = if (showKugou) listOf(MusicPlatform.NETEASE, MusicPlatform.KUGOU) else listOf(MusicPlatform.NETEASE)
+            val platforms = buildList {
+                add(MusicPlatform.NETEASE)
+                if (showKugou) add(MusicPlatform.KUGOU)
+                if (showMelody) add(MusicPlatform.MELODY)
+            }
             platforms.forEach { platform ->
                 Row(
                     modifier = Modifier

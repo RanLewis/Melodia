@@ -313,6 +313,8 @@ class SettingsPreferences(
         // 酷狗音乐平台启用开关（默认开启）与客户端模式（默认概念版 LITE）
         private val KEY_KUGOU_PLATFORM_ENABLED = booleanPreferencesKey("kugou_platform_enabled")
         private val KEY_KUGOU_CLIENT_MODE = stringPreferencesKey("kugou_client_mode")
+        // Lewis Melody 自建平台启用开关（默认开启）
+        private val KEY_MELODY_PLATFORM_ENABLED = booleanPreferencesKey("melody_platform_enabled")
         // 分享图片时是否附带歌曲链接，默认 false
         private val KEY_SHARE_IMAGE_WITH_LINK = booleanPreferencesKey("share_image_with_link")
         // 应用语言偏好，默认跟随系统
@@ -1624,6 +1626,17 @@ class SettingsPreferences(
         }
         if (!enabled) {
             SongCollectDelegate.clearKugouCache()
+        }
+    }
+
+    // Lewis Melody 自建平台总开关，默认开启
+    val melodyPlatformEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_MELODY_PLATFORM_ENABLED] ?: true
+    }.distinctUntilChanged()
+
+    suspend fun saveMelodyPlatformEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_MELODY_PLATFORM_ENABLED] = enabled
         }
     }
 
