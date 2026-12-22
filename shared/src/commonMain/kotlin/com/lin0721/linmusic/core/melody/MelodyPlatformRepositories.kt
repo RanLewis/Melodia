@@ -26,6 +26,7 @@ import com.lin0721.linmusic.core.source.MusicPlatform
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -376,13 +377,14 @@ data class MelodyBatchIds(val songIds: List<Long>)
 @kotlinx.serialization.Serializable
 data class MelodyArtistSongsRequest(val artistId: Long, val limit: Int, val offset: Int)
 
-private fun PlaylistId.neteaseCompatibleId(): Long? = rawId.toLongOrNull().takeIf { it > 0L }
+private fun PlaylistId.neteaseCompatibleId(): Long? = rawId.toLongOrNull()?.takeIf { it > 0L }
 
 private fun Flow<Result<UnifiedAlbumDetail>>.mapDetailToList(offset: Int, limit: Int): Flow<Result<List<UnifiedTrack>>> =
-    kotlinx.coroutines.flow.map { result ->
+    map { result ->
         result.map { detail ->
+            val tracks = detail.tracks
             val start = offset.coerceAtLeast(0)
-            if (start >= detail.tracks.size) emptyList()
-            else detail.tracks.subList(start, minOf(start + limit.coerceAtLeast(1), detail.tracks.size))
+            if (start >= tracks.size) emptyList<UnifiedTrack>()
+            else tracks.subList(start, minOf(start + limit.coerceAtLeast(1), tracks.size))
         }
     }

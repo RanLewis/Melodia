@@ -31,7 +31,7 @@ fun MelodyAlbumDto.toUnifiedAlbum(): UnifiedAlbum = UnifiedAlbum(
 fun MelodyAlbumInfoDto.toUnifiedAlbum(): UnifiedAlbum = UnifiedAlbum(
     id = if (id > 0L) AlbumId.of(MusicPlatform.MELODY, id.toString()) else null,
     name = name,
-    coverUrl = picUrl.ifBlank { blurPicUrl.orEmpty() },
+    coverUrl = picUrl?.takeIf { it.isNotBlank() } ?: blurPicUrl.orEmpty(),
     artists = (artists.ifEmpty { listOfNotNull(artist.takeIf { it.id > 0L }) }).map { it.toUnifiedArtist() },
     publishTimeMs = publishTime
 )
