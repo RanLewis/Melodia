@@ -643,7 +643,7 @@ internal fun settingsEntries(
                 group = S.desktop.accountKugouConfigGroup
             ) {
                 val prefs = remember { org.koin.mp.KoinPlatform.getKoin().get<com.lin0721.linmusic.core.preferences.SettingsPreferences>() }
-                val melodyEnabled by prefs.melodyPlatformEnabled.collectAsState()
+                val melodyEnabled by prefs.melodyPlatformEnabled.collectAsState(initial = true)
                 val scope = rememberCoroutineScope()
                 SettingSwitch(melodyEnabled, onChange = { enabled ->
                     scope.launch { prefs.saveMelodyPlatformEnabled(enabled) }
