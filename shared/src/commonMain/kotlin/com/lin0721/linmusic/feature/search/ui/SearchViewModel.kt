@@ -349,7 +349,8 @@ class SearchViewModel(
     fun selectType(type: SearchType) = resultsStore.selectType(type)
     fun selectKugouType(type: KugouSearchType) = resultsStore.selectKugouType(type)
     fun loadMore() = resultsStore.loadMore(_selectedPlatform.value)
-    fun loadMoreKugou() = resultsStore.loadMoreKugou()
+    // 酷狗与 Melody 共用 router 分类结果通道，按当前平台分页
+    fun loadMoreKugou() = resultsStore.loadMoreRouter(_selectedPlatform.value)
     fun searchExternal(keyword: String, platform: MusicPlatform, isLoadMore: Boolean) =
         resultsStore.searchExternal(keyword, platform, isLoadMore)
     fun loadMoreExternal(platform: MusicPlatform) = resultsStore.loadMoreExternal(platform)

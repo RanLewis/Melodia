@@ -318,7 +318,8 @@ private fun ResultsContent(
                     )
                 }
             }
-            selectedPlatform == MusicPlatform.KUGOU && isKugouEnabled -> {
+            (selectedPlatform == MusicPlatform.KUGOU && isKugouEnabled) ||
+                selectedPlatform == MusicPlatform.MELODY -> {
                 Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     KugouSearchType.entries.forEach { type ->
                         SearchTypeFilterChip(

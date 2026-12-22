@@ -412,13 +412,17 @@ class MelodyPlatformArtistRepository(
             emit(Result.success(UnifiedArtistAlbumsPage(emptyList(), false)))
             return@flow
         }
+        val start = offset.coerceAtLeast(0)
+        val pageSize = limit.coerceIn(1, 100)
         runCatching {
-            gateway.get("/api/melody/album/artist/$id", emptyMap(), MelodyArtistAlbumDto.serializer())
+            gateway.get(
+                "/api/melody/album/artist/$id",
+                mapOf("limit" to pageSize, "offset" to start),
+                MelodyArtistAlbumDto.serializer()
+            )
         }.onSuccess { dto ->
             val albums = dto.hotAlbums.map { it.toUnifiedAlbum() }
-            val start = offset.coerceAtLeast(0)
-            val page = if (start >= albums.size) emptyList() else albums.subList(start, minOf(start + limit.coerceAtLeast(1), albums.size))
-            emit(Result.success(UnifiedArtistAlbumsPage(page, dto.more)))
+            emit(Result.success(UnifiedArtistAlbumsPage(albums, dto.more)))
         }.onFailure { emit(Result.failure(it)) }
     }
 

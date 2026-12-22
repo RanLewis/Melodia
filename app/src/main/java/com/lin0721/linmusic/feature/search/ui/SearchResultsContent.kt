@@ -186,7 +186,8 @@ internal fun SearchResultsContent(
                         }
                     }
                 }
-                platform == MusicPlatform.KUGOU && isKugouEnabled && kugouResultsByType.isNotEmpty() -> {
+                (platform == MusicPlatform.KUGOU || platform == MusicPlatform.MELODY) &&
+                    kugouResultsByType.isNotEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         FilterChipsRow(
                             items = remember(searchStrings) { kugouTypes.map { searchStrings.kugouSearchTypeLabel(it) } },

@@ -57,6 +57,10 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "ArtistViewModel"
 
+// 走统一 PlatformArtistRouter 的平台（自有曲库），而非网易云原生 ArtistRepository
+private fun usesArtistRouter(platform: MusicPlatform): Boolean =
+    platform == MusicPlatform.KUGOU || platform == MusicPlatform.MELODY
+
 // 分页区块每页拉取数量
 private const val ALBUMS_PAGE_SIZE = 20
 private const val ALL_SONGS_PAGE_SIZE = 50
@@ -257,7 +261,7 @@ class ArtistViewModel(
         if (parsed.platform == MusicPlatform.NETEASE) {
             parsed.neteaseIdOrNull()?.let { loadArtistData(it); return }
         }
-        if (parsed.platform != MusicPlatform.KUGOU) {
+        if (parsed.platform != MusicPlatform.KUGOU && parsed.platform != MusicPlatform.MELODY) {
             setSyntheticError { it.artist.errorUnsupportedPlatform }
             return
         }
@@ -281,8 +285,16 @@ class ArtistViewModel(
         allSongsJob?.cancel()
 
         loadJob = viewModelScope.launch {
-            if (!(settingsPreferences?.kugouPlatformEnabled?.first() ?: true)) {
-                setSyntheticError { it.artist.errorKugouDisabled }
+            val platformEnabled = if (parsed.platform == MusicPlatform.MELODY) {
+                settingsPreferences?.melodyPlatformEnabled?.first() ?: true
+            } else {
+                settingsPreferences?.kugouPlatformEnabled?.first() ?: true
+            }
+            if (!platformEnabled) {
+                setSyntheticError {
+                    if (parsed.platform == MusicPlatform.MELODY) it.artist.errorUnsupportedPlatform
+                    else it.artist.errorKugouDisabled
+                }
                 return@launch
             }
             try {
@@ -303,7 +315,7 @@ class ArtistViewModel(
                     val topUnified = topSongsResult.getOrDefault(emptyList())
                     val topSongs = registerUnifiedTracks(topUnified, reset = true)
                     val trackIdMap = topSongs.indices.associate { idx -> topSongs[idx].id to topUnified[idx].id }
-                    songQualityCache?.prefetchTracks(MusicPlatform.KUGOU, topUnified)
+                    songQualityCache?.prefetchTracks(parsed.platform, topUnified)
                     val albumsPage = albumsResult.getOrNull()
                     val albums = albumsPage?.albums?.map { it.toDisplayArtistAlbum() }.orEmpty()
                     val albumEntityIds = albumsPage?.albums
@@ -327,7 +339,7 @@ class ArtistViewModel(
                             albumsHasMore = albumsPage?.hasMore ?: false,
                             similarArtists = similar,
                             artistEntityId = parsed.canonical,
-                            platform = MusicPlatform.KUGOU,
+                            platform = parsed.platform,
                             albumEntityIds = albumEntityIds,
                             similarArtistEntityIds = similarIds,
                             trackIdByLegacyId = trackIdMap
@@ -424,7 +436,7 @@ class ArtistViewModel(
         if (!state.albumsHasMore || state.albumsLoadingMore) return
         _uiState.value = state.copy(albumsLoadingMore = true)
         val entityId = currentEntityId
-        if (entityId != null && entityId.platform == MusicPlatform.KUGOU && platformArtistRouter != null) {
+        if (entityId != null && usesArtistRouter(entityId.platform) && platformArtistRouter != null) {
             viewModelScope.launch {
                 platformArtistRouter.getArtistAlbums(entityId, offset = albumOffset, limit = ALBUMS_PAGE_SIZE)
                     .first()
@@ -491,14 +503,14 @@ class ArtistViewModel(
         val requestArtistId = currentArtistId
         allSongsJob?.cancel()
         allSongsJob = viewModelScope.launch {
-            if (requestEntityId != null && requestEntityId.platform == MusicPlatform.KUGOU && platformArtistRouter != null) {
+            if (requestEntityId != null && usesArtistRouter(requestEntityId.platform) && platformArtistRouter != null) {
                 platformArtistRouter.getArtistAllSongs(requestEntityId, offset = offset, limit = ALL_SONGS_PAGE_SIZE)
                     .first()
                     .onSuccess { page ->
                         if (currentEntityId != requestEntityId || currentArtistId != requestArtistId) return@onSuccess
                         val songs = registerUnifiedTracks(page.songs)
                         val addedIds = songs.indices.associate { idx -> songs[idx].id to page.songs[idx].id }
-                        songQualityCache?.prefetchTracks(MusicPlatform.KUGOU, page.songs)
+                        songQualityCache?.prefetchTracks(requestEntityId.platform, page.songs)
                         allSongsOffset = if (isInitial) songs.size else offset + songs.size
                         val latest = _uiState.value as? ArtistUiState.Success ?: return@onSuccess
                         _uiState.value = latest.copy(
@@ -559,6 +571,11 @@ class ArtistViewModel(
             )
         } else {
             null
+        }
+        if (entityId?.platform == MusicPlatform.MELODY) {
+            // Melody 后端为只读曲库，不提供关注歌手接口；明确提示而非误走网易云接口
+            viewModelScope.launch { _toastEvent.emit(AppI18n.current.artist.errorUnsupportedPlatform) }
+            return
         }
         if (entityId != null && entityId.platform == MusicPlatform.KUGOU && platformArtistRouter != null) {
             viewModelScope.launch {
@@ -762,7 +779,7 @@ class ArtistViewModel(
             return
         }
         val state = _uiState.value as? ArtistUiState.Success
-        if (state?.platform == MusicPlatform.KUGOU) {
+        if (state?.platform?.let(::usesArtistRouter) == true) {
             val q = query.trim().lowercase()
             val matches = (state.allSongs + state.topSongs)
                 .distinctBy { it.id }
@@ -789,7 +806,7 @@ class ArtistViewModel(
     fun loadMoreSongSearch() {
         val state = _songSearch.value
         if (!state.active || !state.hasMore || state.isLoading || state.loadingMore) return
-        if ((_uiState.value as? ArtistUiState.Success)?.platform == MusicPlatform.KUGOU) return
+        if ((_uiState.value as? ArtistUiState.Success)?.platform?.let(::usesArtistRouter) == true) return
         _songSearch.value = state.copy(loadingMore = true, errorMessage = null)
         songSearchJob = viewModelScope.launch { fetchSongSearchPage(state.query, append = true) }
     }
