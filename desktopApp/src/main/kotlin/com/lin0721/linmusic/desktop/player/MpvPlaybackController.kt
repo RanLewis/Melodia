@@ -1611,12 +1611,19 @@ class MpvPlaybackController(
         )
     }
 
-    // 队列项自带直链时直接使用；酷狗优先官方路由并支持换源/试听回退；其余外部平台经换源解析；否则按网易云歌曲 id 解析
+    // 已注册官方播放路由的平台（酷狗、Lewis Melody）优先走官方直链
+    private fun usesPlatformPlayback(item: QueueItem): Boolean {
+        val platform = item.effectivePlatform
+        return platform == MusicPlatform.KUGOU ||
+            (platform == MusicPlatform.MELODY && platformPlaybackRouter?.supports(MusicPlatform.MELODY) == true)
+    }
+
+    // 队列项自带直链时直接使用；已注册平台优先官方路由并支持换源/试听回退；其余外部平台经换源解析；否则按网易云歌曲 id 解析
     private suspend fun resolvePlayback(item: QueueItem, maxQualityLevel: String? = null): Result<Playback> {
         if (maxQualityLevel == null) {
             item.localUri?.takeIf { it.isNotBlank() }?.let { return Result.success(Playback(it, null)) }
         }
-        if (item.effectivePlatform == MusicPlatform.KUGOU && platformPlaybackRouter != null) {
+        if (usesPlatformPlayback(item) && platformPlaybackRouter != null) {
             if (maxQualityLevel == null) {
                 localAudioOf(item)?.let { return Result.success(Playback(it, null)) }
             }

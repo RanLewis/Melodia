@@ -74,6 +74,15 @@ data class PlatformCapabilities(
             supportsLyrics = true
         )
 
+        // Lewis Melody：自建曲库，支持搜索/播放/歌词/下载；账号、云盘、评论由后端能力决定，暂不开放
+        private val MELODY = PlatformCapabilities(
+            platform = MusicPlatform.MELODY,
+            supportsSearch = true,
+            supportsPlayback = true,
+            supportsDownload = true,
+            supportsLyrics = true
+        )
+
         private val QQ = PlatformCapabilities(
             platform = MusicPlatform.QQ,
             supportsSearch = true,
@@ -110,6 +119,7 @@ data class PlatformCapabilities(
         fun of(platform: MusicPlatform): PlatformCapabilities = when (platform) {
             MusicPlatform.NETEASE -> NETEASE
             MusicPlatform.KUGOU -> KUGOU
+            MusicPlatform.MELODY -> MELODY
             MusicPlatform.QQ -> QQ
             MusicPlatform.KUWO -> KUWO
             MusicPlatform.MIGU -> MIGU

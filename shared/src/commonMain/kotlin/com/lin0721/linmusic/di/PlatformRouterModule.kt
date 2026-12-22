@@ -56,7 +56,8 @@ val platformRouterModule = module {
     single {
         PlatformPlaybackRouter(
             providers = listOfNotNull(
-                getOrNull<KugouPlaybackProvider>()
+                getOrNull<KugouPlaybackProvider>(),
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyPlaybackProvider>()
             ),
             playbackPreferences = getOrNull(),
             userPreferences = getOrNull(),
@@ -102,6 +103,8 @@ val platformRouterModule = module {
             repositories = buildMap {
                 put(MusicPlatform.NETEASE, get<NeteasePlatformPlaylistRepository>())
                 getOrNull<KugouPlatformPlaylistRepository>()?.let { put(MusicPlatform.KUGOU, it) }
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyPlatformPlaylistRepository>()
+                    ?.let { put(MusicPlatform.MELODY, it) }
             },
             externalStore = get(),
             enablement = get()
@@ -115,6 +118,8 @@ val platformRouterModule = module {
             repositories = buildMap {
                 put(MusicPlatform.NETEASE, get<NeteasePlatformSearchRepository>())
                 getOrNull<KugouPlatformSearchRepository>()?.let { put(MusicPlatform.KUGOU, it) }
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyPlatformSearchRepository>()
+                    ?.let { put(MusicPlatform.MELODY, it) }
             },
             enablement = get()
         )
@@ -127,6 +132,8 @@ val platformRouterModule = module {
             repositories = buildMap {
                 put(MusicPlatform.NETEASE, get<NeteasePlatformArtistRepository>())
                 getOrNull<KugouPlatformArtistRepository>()?.let { put(MusicPlatform.KUGOU, it) }
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyPlatformArtistRepository>()
+                    ?.let { put(MusicPlatform.MELODY, it) }
             },
             enablement = get()
         )
@@ -140,6 +147,8 @@ val platformRouterModule = module {
             repositories = buildMap {
                 put(MusicPlatform.NETEASE, get<NeteasePlatformAlbumRepository>())
                 getOrNull<KugouPlatformAlbumRepository>()?.let { put(MusicPlatform.KUGOU, it) }
+                getOrNull<com.lin0721.linmusic.core.melody.MelodyPlatformAlbumRepository>()
+                    ?.let { put(MusicPlatform.MELODY, it) }
             },
             enablement = get()
         )

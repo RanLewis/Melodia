@@ -73,6 +73,7 @@ private sealed interface CachedSearchResult {
 
 internal val ALL_EXTERNAL_PLATFORMS = listOf(
     MusicPlatform.KUGOU,
+    MusicPlatform.MELODY,
     MusicPlatform.KUWO,
     MusicPlatform.QQ,
     MusicPlatform.LX

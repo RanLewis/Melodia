@@ -1,0 +1,191 @@
+package com.lin0721.linmusic.core.melody
+
+import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
+import com.lin0721.linmusic.core.network.AppError
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.Proxy
+import java.util.concurrent.TimeUnit
+
+/**
+ * lewis-dash 自建曲库网关。
+ *
+ * - 地址/密码/token 复用拦截器设置里已有的 [ApiCapturePreferences]，用户只需在「拦截器」页填一次；
+ * - 密码经 POST /api/auth/login（kind=api）换取长期 token，内存 + DataStore 复用，避免频繁登录；
+ * - 401/403 清票重登并重放一次；登录失败冷却 30 秒，避免触发后端 IP 限流；
+ * - 单独的 OkHttpClient，不挂网易云加密/捕获拦截器。
+ */
+class MelodyGateway(
+    private val preferences: ApiCapturePreferences
+) {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        explicitNulls = false
+    }
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .proxy(Proxy.NO_PROXY)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    @Volatile
+    private var cachedToken: String? = null
+    private val loginMutex = Mutex()
+    @Volatile
+    private var loginFailAtMs = 0L
+
+    companion object {
+        private const val LOGIN_COOLDOWN_MS = 30_000L
+        private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+    }
+
+    suspend fun effectiveBaseUrl(): String =
+        preferences.currentBackendUrl().trim().trimEnd('/').ifBlank { ApiCapturePreferences.DEFAULT_BACKEND_URL }
+
+    private suspend fun ensureToken(force: Boolean): String {
+        val cached = cachedToken
+        if (!force && !cached.isNullOrBlank()) return cached
+        if (!force) {
+            val stored = preferences.currentBackendToken().takeIf { it.isNotBlank() }
+            if (stored != null) {
+                cachedToken = stored
+                return stored
+            }
+        }
+        return loginMutex.withLock {
+            val locked = cachedToken
+            if (!force && !locked.isNullOrBlank()) return@withLock locked
+            val fresh = preferences.currentBackendToken().takeIf { it.isNotBlank() }
+            if (fresh != null && !force) {
+                cachedToken = fresh
+                return@withLock fresh
+            }
+            doLogin()
+        }
+    }
+
+    private suspend fun doLogin(): String {
+        val failAt = loginFailAtMs
+        if (failAt > 0L && System.currentTimeMillis() - failAt < LOGIN_COOLDOWN_MS) {
+            throw AppError.BizError(-1, "Melody 后端登录失败次数过多，请稍后再试")
+        }
+        val password = preferences.currentBackendPassword()
+        if (password.isBlank()) {
+            throw AppError.BizError(-1, "请先在「拦截器」设置里填写后端密码")
+        }
+        val body = json.encodeToString(
+            MelodyLoginRequest.serializer(),
+            MelodyLoginRequest(password = password, kind = "api", label = "melodia-platform")
+        )
+        val request = Request.Builder()
+            .url(effectiveBaseUrl() + "/api/auth/login")
+            .post(body.toRequestBody(JSON_MEDIA))
+            .header("Content-Type", "application/json")
+            .build()
+        val text = execute(request)
+        val envelope = runCatching {
+            json.decodeFromString(MelodyEnvelope.serializer(MelodyLoginData.serializer()), text)
+        }.getOrElse { throw AppError.BizError(-1, "Melody 后端登录响应解析失败") }
+        val token = envelope.data?.token
+        if (envelope.code != 200 || token.isNullOrBlank()) {
+            loginFailAtMs = System.currentTimeMillis()
+            throw AppError.BizError(envelope.code, envelope.message.ifBlank { "Melody 后端登录失败" })
+        }
+        cachedToken = token
+        preferences.setBackendToken(token)
+        loginFailAtMs = 0L
+        return token
+    }
+
+    /** 发起一次已鉴权的 GET，返回解析后的 data；自动处理 401 重登重放。 */
+    suspend fun <T> get(
+        path: String,
+        params: Map<String, Any?> = emptyMap(),
+        decoder: KSerializer<T>
+    ): T = requestWithAuth(buildUrl(path, params), null, decoder, retried = false)
+
+    /** 发起一次已鉴权的 POST(JSON body 字符串)，返回解析后的 data；自动处理 401 重登重放。 */
+    suspend fun <T> post(
+        path: String,
+        bodyJson: String,
+        decoder: KSerializer<T>
+    ): T = requestWithAuth(effectiveBaseUrl() + path, bodyJson.toRequestBody(JSON_MEDIA), decoder, retried = false)
+
+    private suspend fun buildUrl(path: String, params: Map<String, Any?>): String {
+        val base = effectiveBaseUrl()
+        if (params.isEmpty()) return base + path
+        val builder = (base + path).toHttpUrl().newBuilder()
+        params.forEach { (k, v) ->
+            if (v != null) builder.addQueryParameter(k, v.toString())
+        }
+        return builder.build().toString()
+    }
+
+    private suspend fun <T> requestWithAuth(
+        url: String,
+        body: okhttp3.RequestBody?,
+        decoder: KSerializer<T>,
+        retried: Boolean
+    ): T {
+        val token = ensureToken(force = false)
+        val builder = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+        if (body != null) builder.header("Content-Type", "application/json")
+        if (body != null) builder.post(body) else builder.get()
+        val text = execute(builder.build())
+        val envelope = runCatching {
+            json.decodeFromString(MelodyEnvelope.serializer(decoder), text)
+        }.getOrElse { throw AppError.BizError(-1, "Melody 后端响应解析失败") }
+        val unauthorized = envelope.code == 401 || envelope.code == 403
+        if (unauthorized && !retried) {
+            cachedToken = null
+            preferences.setBackendToken("")
+            return requestWithAuth(url, body, decoder, retried = true)
+        }
+        if (envelope.code != 200 || envelope.data == null) {
+            throw AppError.BizError(envelope.code, envelope.message.ifBlank { "Melody 后端返回异常" })
+        }
+        return envelope.data!!
+    }
+
+    private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful && response.code != 401 && response.code != 403) {
+                throw AppError.BizError(response.code, text.take(200))
+            }
+            text
+        }
+    }
+}
+
+@Serializable
+data class MelodyLoginRequest(
+    val password: String,
+    val kind: String,
+    val label: String
+)
+
+@Serializable
+data class MelodyLoginData(
+    val token: String = "",
+    val sessionId: Long = 0L
+)

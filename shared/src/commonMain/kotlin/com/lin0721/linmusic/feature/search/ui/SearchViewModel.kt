@@ -112,7 +112,8 @@ class SearchViewModel(
     val isKugouEnabled: StateFlow<Boolean> = (settingsPreferences?.kugouPlatformEnabled ?: flowOf(true))
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    // 酷狗原生平台受 kugouPlatformEnabled 总开关门控，其余外部源受聚合搜索开关门控；当前平台排第一位
+    // 酷狗原生平台受 kugouPlatformEnabled 总开关门控；Lewis Melody 作为自建平台，注册了路由即常驻显示；
+    // 其余外部源受聚合搜索开关门控；当前平台排第一位
     val searchPlatforms: StateFlow<List<MusicPlatform>> = combine(
         sourcePreferences?.searchAggregationEnabled ?: flowOf(false),
         searchProviders.firstOrNull { it.platform == MusicPlatform.LX }?.available ?: flowOf(false),
@@ -120,17 +121,20 @@ class SearchViewModel(
         userPreferences.currentPlatform
     ) { aggregationEnabled, pluginAvailable, kugouEnabled, currentPlatform ->
         val hasKugouRouter = kugouEnabled && platformSearchRouter != null
+        val hasMelodyRouter = platformSearchRouter != null
         val external = if (aggregationEnabled) {
             val available = searchProviders.mapTo(hashSetOf()) { it.platform }
             ALL_EXTERNAL_PLATFORMS.filter {
                 it != MusicPlatform.LX &&
                     (it != MusicPlatform.KUGOU || kugouEnabled) &&
-                    (it in available || (it == MusicPlatform.KUGOU && hasKugouRouter))
+                    (it in available || (it == MusicPlatform.KUGOU && hasKugouRouter) ||
+                        (it == MusicPlatform.MELODY && hasMelodyRouter))
             }
-        } else if (hasKugouRouter) {
-            listOf(MusicPlatform.KUGOU)
         } else {
-            emptyList()
+            buildList {
+                if (hasKugouRouter) add(MusicPlatform.KUGOU)
+                if (hasMelodyRouter) add(MusicPlatform.MELODY)
+            }
         }
         val base = listOf(MusicPlatform.NETEASE) + external + listOfNotNull(MusicPlatform.LX.takeIf { pluginAvailable })
         if (currentPlatform in base) {

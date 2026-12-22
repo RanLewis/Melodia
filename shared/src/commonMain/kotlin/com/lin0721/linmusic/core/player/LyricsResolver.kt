@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 // 启用的各源同时查询：首个有效结果立即发出，其后每 250ms 按最新快照择优，保留最后一批结果。
-enum class LyricsSource { AMLL, NETEASE, LOCAL, QQ, KUGOU, PLUGIN }
+enum class LyricsSource { AMLL, NETEASE, LOCAL, QQ, KUGOU, MELODY, PLUGIN }
 
 data class ResolvedLyrics(val lines: List<LyricLine>, val source: LyricsSource)
 
@@ -163,22 +163,31 @@ class LyricsResolver(
         onlineLyrics(songId, neteaseId = songId, matchNetease = null, readQq = { readQqLyrics(songId) }, external = null)
 
     private fun externalLyricsFor(songId: Long, track: ExternalTrack): Flow<Result<ResolvedLyrics>> = flow {
-        if (track.platform == MusicPlatform.KUGOU && isKugouEnabled()) {
-            val kugouMeta = kugouMetaOf(songId)
-            val hash = kugouMeta?.hash?.trim()?.takeIf { it.isNotEmpty() }
-                ?: track.hash?.trim()?.takeIf { it.isNotEmpty() }
-                ?: track.id
-            if (hash.isNotBlank()) {
-                val trackId = TrackId.kugou(hash)
-                val effectiveMeta = kugouMeta ?: KugouTrackMeta(
-                    hash = trackId.rawId,
-                    albumId = track.albumId.takeIf { it.isNotBlank() }
-                )
+        val useKugou = track.platform == MusicPlatform.KUGOU && isKugouEnabled()
+        val useMelody = track.platform == MusicPlatform.MELODY
+        if (useKugou || useMelody) {
+            val kugouMeta = if (useKugou) kugouMetaOf(songId) else null
+            val rawId = if (useKugou) {
+                kugouMeta?.hash?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: track.hash?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: track.id
+            } else {
+                track.id
+            }
+            if (rawId.isNotBlank()) {
+                val trackId = TrackId.of(track.platform, rawId)
+                val effectiveMeta = if (useKugou) {
+                    kugouMeta ?: KugouTrackMeta(
+                        hash = trackId.rawId,
+                        albumId = track.albumId.takeIf { it.isNotBlank() }
+                    )
+                } else null
                 val platformLines = fetchPlatformLines(trackId, effectiveMeta, track)
                 val filtered = activeFilter()?.online(platformLines) ?: platformLines
                 if (filtered.isNotEmpty()) {
-                    AppLogger.i("LyricsResolver", "酷狗歌曲《${track.name}》命中官方歌词 ${filtered.size} 行")
-                    emit(Result.success(ResolvedLyrics(LyricTimeline.prepareLines(filtered), LyricsSource.KUGOU)))
+                    AppLogger.i("LyricsResolver", "${track.platform.displayName}歌曲《${track.name}》命中官方歌词 ${filtered.size} 行")
+                    val source = if (useMelody) LyricsSource.MELODY else LyricsSource.KUGOU
+                    emit(Result.success(ResolvedLyrics(LyricTimeline.prepareLines(filtered), source)))
                     return@flow
                 }
             }

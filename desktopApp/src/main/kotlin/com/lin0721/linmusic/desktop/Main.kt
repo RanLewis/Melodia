@@ -129,6 +129,7 @@ import com.lin0721.linmusic.desktop.ui.tray.TrayHost
 import com.lin0721.linmusic.desktop.ui.tray.TrayMenuEntry
 import com.lin0721.linmusic.desktop.ui.tray.isTraySupported
 import com.lin0721.linmusic.di.kugouModule
+import com.lin0721.linmusic.di.melodyModule
 import com.lin0721.linmusic.di.platformRouterModule
 import com.lin0721.linmusic.di.networkModule
 import com.lin0721.linmusic.di.pluginModule
@@ -228,7 +229,7 @@ fun main(args: Array<String>) {
     val koin = startKoin {
         modules(
             platformModuleFor(System.getProperty("os.name").orEmpty()),
-            desktopPlatformModule, networkModule, repositoryModule, kugouModule, platformRouterModule, sourceModule, desktopViewModelModule,
+            desktopPlatformModule, networkModule, repositoryModule, kugouModule, melodyModule, platformRouterModule, sourceModule, desktopViewModelModule,
             updateModule(AppInfo.versionCode), pluginModule { File(DesktopPaths.dataDir, "plugins") },
             listenTogetherModule(Dispatchers.Main)
         )

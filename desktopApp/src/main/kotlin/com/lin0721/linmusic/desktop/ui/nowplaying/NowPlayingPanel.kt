@@ -184,6 +184,7 @@ fun NowPlayingPanel(
                                             "QRC".takeIf { detailState.lyrics.any { it.words.isNotEmpty() } }
                                         com.lin0721.linmusic.core.player.LyricsSource.KUGOU ->
                                             "KRC".takeIf { detailState.lyrics.any { it.words.isNotEmpty() } }
+                                        com.lin0721.linmusic.core.player.LyricsSource.MELODY -> "Melody"
                                         else -> null
                                     }
                                 )

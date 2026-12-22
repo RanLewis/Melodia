@@ -59,6 +59,7 @@ interface SearchStrings {
 
     val platformNameNetease: String
     val platformNameKugou: String
+    val platformNameMelody: String
     val platformNameMigu: String
     val platformNameKuwo: String
     val platformNameQq: String
@@ -66,6 +67,7 @@ interface SearchStrings {
     val platformNameLocal: String
     val platformShortNetease: String
     val platformShortKugou: String
+    val platformShortMelody: String
     val platformShortMigu: String
     val platformShortKuwo: String
     val platformShortQq: String

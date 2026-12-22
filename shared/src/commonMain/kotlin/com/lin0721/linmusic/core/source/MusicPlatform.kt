@@ -4,6 +4,7 @@ package com.lin0721.linmusic.core.source
 enum class MusicPlatform(val key: String, val displayName: String) {
     NETEASE("netease", "网易云音乐"),
     KUGOU("kugou", "酷狗音乐"),
+    MELODY("melody", "Lewis Melody"),
     MIGU("migu", "咪咕音乐"),
     KUWO("kuwo", "酷我音乐"),
     QQ("qq", "QQ音乐"),
@@ -16,6 +17,7 @@ enum class MusicPlatform(val key: String, val displayName: String) {
             NETEASE -> "wy"
             QQ -> "tx"
             KUGOU -> "kg"
+            MELODY -> "melody"
             KUWO -> "kw"
             MIGU -> "mg"
             LX -> "lx"
@@ -27,6 +29,7 @@ enum class MusicPlatform(val key: String, val displayName: String) {
         get() = when (this) {
             NETEASE -> 0xFFE60026
             KUGOU -> 0xFF2979FF
+            MELODY -> 0xFF6C5CE7
             KUWO -> 0xFFF5A623
             QQ -> 0xFF31C27C
             MIGU -> 0xFFFF2E8B
@@ -43,6 +46,7 @@ enum class MusicPlatform(val key: String, val displayName: String) {
         get() = when (this) {
             NETEASE -> "网易云"
             KUGOU -> "酷狗"
+            MELODY -> "Melody"
             KUWO -> "酷我"
             QQ -> "QQ音乐"
             MIGU -> "咪咕"

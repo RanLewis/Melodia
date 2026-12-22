@@ -325,6 +325,7 @@ internal val EnSearchStrings: SearchStrings = object : SearchStrings {
 
     override val platformNameNetease = "NetEase Cloud Music"
     override val platformNameKugou = "Kugou Music"
+    override val platformNameMelody = "Lewis Melody"
     override val platformNameMigu = "Migu Music"
     override val platformNameKuwo = "Kuwo Music"
     override val platformNameQq = "QQ Music"
@@ -332,6 +333,7 @@ internal val EnSearchStrings: SearchStrings = object : SearchStrings {
     override val platformNameLocal = "Local Music"
     override val platformShortNetease = "NetEase"
     override val platformShortKugou = "Kugou"
+    override val platformShortMelody = "Melody"
     override val platformShortMigu = "Migu"
     override val platformShortKuwo = "Kuwo"
     override val platformShortQq = "QQ Music"
@@ -380,6 +382,7 @@ internal val EnSearchStrings: SearchStrings = object : SearchStrings {
     override fun platformDisplayName(platform: MusicPlatform) = when (platform) {
         MusicPlatform.NETEASE -> platformNameNetease
         MusicPlatform.KUGOU -> platformNameKugou
+        MusicPlatform.MELODY -> platformNameMelody
         MusicPlatform.MIGU -> platformNameMigu
         MusicPlatform.KUWO -> platformNameKuwo
         MusicPlatform.QQ -> platformNameQq
@@ -390,6 +393,7 @@ internal val EnSearchStrings: SearchStrings = object : SearchStrings {
     override fun platformShortName(platform: MusicPlatform) = when (platform) {
         MusicPlatform.NETEASE -> platformShortNetease
         MusicPlatform.KUGOU -> platformShortKugou
+        MusicPlatform.MELODY -> platformShortMelody
         MusicPlatform.MIGU -> platformShortMigu
         MusicPlatform.KUWO -> platformShortKuwo
         MusicPlatform.QQ -> platformShortQq

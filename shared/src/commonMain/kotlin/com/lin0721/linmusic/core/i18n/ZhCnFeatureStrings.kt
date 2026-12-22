@@ -316,6 +316,7 @@ internal val ZhCnSearchStrings: SearchStrings = object : SearchStrings {
 
     override val platformNameNetease = "网易云音乐"
     override val platformNameKugou = "酷狗音乐"
+    override val platformNameMelody = "Lewis Melody"
     override val platformNameMigu = "咪咕音乐"
     override val platformNameKuwo = "酷我音乐"
     override val platformNameQq = "QQ音乐"
@@ -323,6 +324,7 @@ internal val ZhCnSearchStrings: SearchStrings = object : SearchStrings {
     override val platformNameLocal = "本地音乐"
     override val platformShortNetease = "网易云"
     override val platformShortKugou = "酷狗"
+    override val platformShortMelody = "Melody"
     override val platformShortMigu = "咪咕"
     override val platformShortKuwo = "酷我"
     override val platformShortQq = "QQ音乐"
@@ -373,6 +375,7 @@ internal val ZhCnSearchStrings: SearchStrings = object : SearchStrings {
     override fun platformDisplayName(platform: MusicPlatform) = when (platform) {
         MusicPlatform.NETEASE -> platformNameNetease
         MusicPlatform.KUGOU -> platformNameKugou
+        MusicPlatform.MELODY -> platformNameMelody
         MusicPlatform.MIGU -> platformNameMigu
         MusicPlatform.KUWO -> platformNameKuwo
         MusicPlatform.QQ -> platformNameQq
@@ -383,6 +386,7 @@ internal val ZhCnSearchStrings: SearchStrings = object : SearchStrings {
     override fun platformShortName(platform: MusicPlatform) = when (platform) {
         MusicPlatform.NETEASE -> platformShortNetease
         MusicPlatform.KUGOU -> platformShortKugou
+        MusicPlatform.MELODY -> platformShortMelody
         MusicPlatform.MIGU -> platformShortMigu
         MusicPlatform.KUWO -> platformShortKuwo
         MusicPlatform.QQ -> platformShortQq

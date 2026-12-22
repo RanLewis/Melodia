@@ -1472,8 +1472,8 @@ class PlayerManager(
             if (playWhenReady) showPendingTrack(item)
             personalFm.prefetchOnPlay(item.songId)
 
-            // 酷狗曲目优先走官方播放路由（直链/响度/声明档位），失败或试听时回退换源插件
-            if (item.effectivePlatform == MusicPlatform.KUGOU && platformPlaybackRouter != null) {
+            // 已注册官方播放路由的平台（酷狗、Lewis Melody）优先走官方直链，失败或试听时回退换源插件
+            if (usesPlatformPlayback(item) && platformPlaybackRouter != null) {
                 if (localRecord != null) {
                     val artworkUri = localMusicApi.coverUriFor(android.net.Uri.parse(localRecord.mediaStoreUri))?.toString()
                         ?: item.coverUrl
@@ -2012,6 +2012,13 @@ class PlayerManager(
     }
 
     // 临近播完时提前预取下一首链接，供 playNextOnEnded 命中缓存零等待衔接
+    // 是否走跨平台官方播放路由：酷狗与 Lewis Melody 均已注册 PlatformPlaybackProvider
+    private fun usesPlatformPlayback(item: QueueItem): Boolean {
+        val platform = item.effectivePlatform
+        return platform == MusicPlatform.KUGOU ||
+            (platform == MusicPlatform.MELODY && platformPlaybackRouter?.supports(MusicPlatform.MELODY) == true)
+    }
+
     private fun maybePrefetchNextTrackUrl(remainingMs: Long) {
         if (remainingMs > CrossfadePolicy.prefetchWindowMs(crossfadeEnabled)) return
         if (playbackQueue.playMode.value == PlayMode.SINGLE_LOOP) return
@@ -2022,7 +2029,7 @@ class PlayerManager(
 
         prefetchJob?.cancel()
         prefetchJob = scope.launch {
-            if (nextItem.effectivePlatform == MusicPlatform.KUGOU && platformPlaybackRouter != null) {
+            if (usesPlatformPlayback(nextItem) && platformPlaybackRouter != null) {
                 if (localRecordOf(nextItem) != null) return@launch
                 val qualityCode = if (isWifiConnected()) {
                     settingsPreferences.wifiQuality.first()
