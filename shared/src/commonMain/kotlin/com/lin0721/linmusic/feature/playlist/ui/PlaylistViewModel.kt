@@ -1188,7 +1188,7 @@ class PlaylistViewModel(
     // 网易云曲目已补全时，按同样规则混入外部歌曲，供起播、下一首播放等需要完整列表的操作使用
     private fun withExternal(neteaseTracks: List<Track>): List<Track> {
         val state = _uiState.value as? PlaylistUiState.Success
-        if (state?.platform == MusicPlatform.KUGOU) {
+        if (state?.platform == MusicPlatform.KUGOU || state?.platform == MusicPlatform.MELODY) {
             val entries = unifiedExternalEntries.value
             return if (entries.isEmpty() || _baseKugouTracks.value.isEmpty()) {
                 state.playlist.tracks
@@ -1562,7 +1562,7 @@ class PlaylistViewModel(
         val pendingIds = state.pendingTrackIds
         // 显示列表混入了两类外部条目，起播队列须一致，否则点中的歌不在队列里会回退播第一首
         val entries = mergeExternalEntries(externalEntries.value, unifiedExternalEntries.value)
-        val loaded = if (state.platform == MusicPlatform.KUGOU) {
+        val loaded = if (state.platform == MusicPlatform.KUGOU || state.platform == MusicPlatform.MELODY) {
             (uiState.value as? PlaylistUiState.Success)?.playlist?.tracks ?: playlist.tracks
         } else {
             mergeExternalTracks(playlist.tracks, playlist.trackIds, entries, fullyLoaded = pendingIds.isEmpty())
