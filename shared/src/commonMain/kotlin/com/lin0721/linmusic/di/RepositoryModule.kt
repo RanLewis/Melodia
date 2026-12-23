@@ -196,7 +196,7 @@ val repositoryModule = module {
     singleOf(::RecognitionRepositoryImpl) { bind<RecognitionRepository>() }
 
     // 听歌数据仓储（feature/listendata）：Melody 账号走自建统计后端，其余账号保留网易云
-    single {
+    single<ListenDataRepository> {
         ListenDataPlatformRouter(
             netease = ListenDataRepositoryImpl(get()),
             melody = getOrNull<com.lin0721.linmusic.core.melody.MelodyGateway>()
@@ -204,7 +204,7 @@ val repositoryModule = module {
             userPreferences = getOrNull(),
             enablement = getOrNull()
         )
-    } bind ListenDataRepository
+    }
 
     // 关注歌手新作数据仓储（feature/newworks，首页音乐 tab「最新」二级药丸消费）
     singleOf(::NewWorksRepositoryImpl) { bind<NewWorksRepository>() }
