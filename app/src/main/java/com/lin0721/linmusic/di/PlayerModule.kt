@@ -68,6 +68,7 @@ val playerModule = module {
             getOrNull(),
             getOrNull(),
             getOrNull(),
+            getOrNull(),
             getOrNull()
         ).also { manager ->
             // 随播放器一同创建，进程内常驻记录播客收听进度

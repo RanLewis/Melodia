@@ -34,7 +34,7 @@ import com.lin0721.linmusic.feature.recognition.data.RecognitionRepository
 import com.lin0721.linmusic.feature.create.data.CreateRepositoryImpl
 import com.lin0721.linmusic.feature.home.data.HomeRepositoryImpl
 import com.lin0721.linmusic.feature.library.data.LibraryRepositoryImpl
-import com.lin0721.linmusic.feature.listendata.data.ListenDataRepositoryImpl
+import com.lin0721.linmusic.core.melody.ListenDataPlatformRouter
 import com.lin0721.linmusic.feature.message.data.MessageRepositoryImpl
 import com.lin0721.linmusic.feature.message.data.PrivateReadPreferences
 import com.lin0721.linmusic.feature.message.ui.PrivateUnreadMonitor
@@ -102,7 +102,7 @@ class SharedModulesResolveTest {
                 com.lin0721.linmusic.feature.music.data.StyleCoverCache::class,
                 com.lin0721.linmusic.feature.home.data.DailyStyleRecentPreferences::class,
                 PodcastRepositoryImpl::class, SearchRepositoryImpl::class, LibraryRepositoryImpl::class,
-                RecentRepositoryImpl::class, CloudRepositoryImpl::class, ListenDataRepositoryImpl::class,
+                RecentRepositoryImpl::class, CloudRepositoryImpl::class, ListenDataPlatformRouter::class,
                 NewWorksRepositoryImpl::class, ArtistRepositoryImpl::class, CommentRepositoryImpl::class,
                 SongLikeRepositoryImpl::class, UserPlaylistRepositoryImpl::class, UserArtistRepositoryImpl::class,
                 PlaylistRepositoryImpl::class, PlaybackRepositoryImpl::class, PlayerRepositoryImpl::class,

@@ -170,7 +170,8 @@ private fun createPlaybackController(
     platformDiscoverRouter: com.lin0721.linmusic.core.platform.repository.PlatformDiscoverRouter? = null,
     dlnaCastManager: DlnaCastManager? = null,
     podcastProgressPreferences: PodcastProgressPreferences? = null,
-    equalizerRepository: EqualizerRepository? = null
+    equalizerRepository: EqualizerRepository? = null,
+    melodyGateway: com.lin0721.linmusic.core.melody.MelodyGateway? = null
 ): DesktopPlaybackController = try {
     MpvPlaybackController(
         repository, settingsPreferences, playbackPreferences, desktopPreferences,
@@ -191,7 +192,8 @@ private fun createPlaybackController(
         platformDiscoverRouter = platformDiscoverRouter,
         dlnaCastManager = dlnaCastManager,
         podcastProgressPreferences = podcastProgressPreferences,
-        equalizerRepository = equalizerRepository
+        equalizerRepository = equalizerRepository,
+        melodyGateway = melodyGateway
     )
 } catch (e: LinkageError) {
     AppLogger.e(TAG, "libmpv 加载失败，播放不可用", e)
@@ -341,7 +343,8 @@ val desktopPlatformModule = module {
             get(), get(), get(), get(), get(), get(), get(), get(), get(),
             getOrNull(), getOrNull(), getOrNull(), getOrNull<DlnaCastManager>(),
             getOrNull<PodcastProgressPreferences>(),
-            getOrNull<EqualizerRepository>()
+            getOrNull<EqualizerRepository>(),
+            getOrNull<com.lin0721.linmusic.core.melody.MelodyGateway>()
         )
     }
     single { DesktopVolumeBridge(get(named("local"))) }

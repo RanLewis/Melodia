@@ -54,6 +54,7 @@ import com.lin0721.linmusic.feature.player.data.PlayerRepository
 import com.lin0721.linmusic.core.player.PersonalFmMode
 import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.QueueItem
+import com.lin0721.linmusic.feature.player.domain.SongMusicMemory
 import com.lin0721.linmusic.feature.player.domain.SongWikiData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -1052,7 +1053,38 @@ class PlayerViewModel(
                 )
             }
         }
+        // Melody 平台开启时，回忆坐标读取自建统计的首次收听/累计次数/累计时长，
+        // 覆盖网易云百科里的同名卡片；失败不影响百科其余信息展示。
+        if (songId > 0L && melodyGateway != null && settingsPreferences.melodyPlatformEnabled.first()) {
+            melodyGateway.fetchPlayMemory(songId).getOrNull()?.let { memory ->
+                if (memory.playCount > 0 || !memory.firstListenText.isNullOrBlank()) {
+                    _songDetailState.update { state ->
+                        state.copy(songWiki = (state.songWiki ?: SongWikiData()).copy(
+                            musicMemory = SongMusicMemory(
+                                firstListenDate = memory.firstListenText.orEmpty(),
+                                season = memory.firstListenSeason.orEmpty(),
+                                period = memory.firstListenPeriod.orEmpty(),
+                                playCount = memory.playCount,
+                                playCountText = if (memory.totalDurationSec > 0) {
+                                    "累计收听 ${formatMelodyListenDuration(memory.totalDurationSec)}"
+                                } else ""
+                            )
+                        ))
+                    }
+                }
+            }
+        }
         _songDetailState.update { it.copy(isSongWikiLoading = false) }
+    }
+
+    private fun formatMelodyListenDuration(totalSec: Int): String {
+        val hours = totalSec / 3600
+        val minutes = (totalSec % 3600) / 60
+        return when {
+            hours > 0 -> if (minutes > 0) "$hours 小时 $minutes 分钟" else "$hours 小时"
+            minutes > 0 -> "$minutes 分钟"
+            else -> "$totalSec 秒"
+        }
     }
 
     // 本地歌曲 id 为负

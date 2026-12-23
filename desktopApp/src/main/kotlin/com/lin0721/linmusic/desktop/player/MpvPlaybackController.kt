@@ -8,6 +8,7 @@ import com.lin0721.linmusic.core.dlna.DlnaCastSession
 import com.lin0721.linmusic.core.dlna.DlnaLoadResult
 import com.lin0721.linmusic.core.dlna.DlnaQualityLadder
 import com.lin0721.linmusic.core.log.AppLogger
+import com.lin0721.linmusic.core.melody.MelodyGateway
 import com.lin0721.linmusic.core.model.PlaybackQuality
 import com.lin0721.linmusic.core.platform.KugouTrackMeta
 import com.lin0721.linmusic.core.platform.TrackId
@@ -142,7 +143,8 @@ class MpvPlaybackController(
     private val platformDiscoverRouter: PlatformDiscoverRouter? = null,
     private val dlnaCastManager: DlnaCastManager? = null,
     private val podcastProgressPreferences: PodcastProgressPreferences? = null,
-    private val equalizerRepository: EqualizerRepository? = null
+    private val equalizerRepository: EqualizerRepository? = null,
+    private val melodyGateway: MelodyGateway? = null
 ) : DesktopPlaybackController, MpvEngine.Listener {
 
     private val playbackQueue = PlaybackQueue()
@@ -1861,6 +1863,14 @@ class MpvPlaybackController(
     }
 
     private fun beginReporting(item: QueueItem) {
+        // Melody 自有统计：一次播放记 1 次，跨平台复用同一 songId，不依赖时长与结束回调
+        if (item.songId > 0L && melodyGateway != null) {
+            scope.launch {
+                if (!settingsPreferences.melodyPlatformEnabled.first()) return@launch
+                melodyGateway.reportPlay(item.songId)
+                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=${item.songId}", it) }
+            }
+        }
         if (item.effectivePlatform == MusicPlatform.KUGOU) {
             reportingItem = item
             reportingSongId = item.songId

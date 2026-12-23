@@ -1,5 +1,7 @@
 package com.lin0721.linmusic.di
 
+import com.lin0721.linmusic.core.melody.ListenDataPlatformRouter
+import com.lin0721.linmusic.core.melody.MelodyListenDataRepository
 import com.lin0721.linmusic.core.plugin.ExtensionRegistry
 import com.lin0721.linmusic.core.plugin.PluginContent
 import com.lin0721.linmusic.core.plugin.PluginAwarePlaylistRepository
@@ -193,8 +195,16 @@ val repositoryModule = module {
     // 听歌识曲指纹匹配（feature/recognition）
     singleOf(::RecognitionRepositoryImpl) { bind<RecognitionRepository>() }
 
-    // 听歌数据仓储（feature/listendata）
-    singleOf(::ListenDataRepositoryImpl) { bind<ListenDataRepository>() }
+    // 听歌数据仓储（feature/listendata）：Melody 账号走自建统计后端，其余账号保留网易云
+    single {
+        ListenDataPlatformRouter(
+            netease = ListenDataRepositoryImpl(get()),
+            melody = getOrNull<com.lin0721.linmusic.core.melody.MelodyGateway>()
+                ?.let(::MelodyListenDataRepository),
+            userPreferences = getOrNull(),
+            enablement = getOrNull()
+        )
+    } bind ListenDataRepository
 
     // 关注歌手新作数据仓储（feature/newworks，首页音乐 tab「最新」二级药丸消费）
     singleOf(::NewWorksRepositoryImpl) { bind<NewWorksRepository>() }

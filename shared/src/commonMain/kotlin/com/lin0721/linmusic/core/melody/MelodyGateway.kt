@@ -131,6 +131,20 @@ class MelodyGateway(
     suspend fun fetchAccount(): MelodyAccountResponseDto =
         get("/api/melody/auth/nuser/account/get", emptyMap(), MelodyAccountResponseDto.serializer())
 
+    /** 一次播放 = 完整播放整首歌记 1 次；不依赖时长与结束回调，任何平台都可复用。 */
+    suspend fun reportPlay(songId: Long): Result<MelodyPlayReportDto> = runCatching {
+        val body = json.encodeToString(
+            MelodyPlayReportRequest.serializer(),
+            MelodyPlayReportRequest(songId = songId)
+        )
+        post("/api/melody/play/report", body, MelodyPlayReportDto.serializer())
+    }
+
+    /** 单曲首次收听时间 + 累计次数，用于播放页「回忆坐标」卡片。 */
+    suspend fun fetchPlayMemory(songId: Long): Result<MelodyPlayMemoryDto> = runCatching {
+        get("/api/melody/play/memory", mapOf("songId" to songId), MelodyPlayMemoryDto.serializer())
+    }
+
     /** 校验地址/密码是否可连接（触发一次登录），成功返回 true。 */
     suspend fun verifyConnection(): Result<Unit> = runCatching {
         ensureToken(force = true)
@@ -197,4 +211,26 @@ data class MelodyLoginRequest(
 data class MelodyLoginData(
     val token: String = "",
     val sessionId: Long = 0L
+)
+
+@Serializable
+data class MelodyPlayReportRequest(
+    val songId: Long
+)
+
+@Serializable
+data class MelodyPlayReportDto(
+    val accepted: Int = 0
+)
+
+@Serializable
+data class MelodyPlayMemoryDto(
+    val songId: Long = 0L,
+    val firstPlayedAt: Long? = null,
+    val firstListenText: String? = null,
+    val firstListenSeason: String? = null,
+    val firstListenPeriod: String? = null,
+    val lastPlayedAt: Long? = null,
+    val playCount: Int = 0,
+    val totalDurationSec: Int = 0
 )
