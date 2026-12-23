@@ -89,6 +89,7 @@ import com.lin0721.linmusic.feature.create.data.playlistPrivacyOf
 import com.lin0721.linmusic.feature.home.data.DailySong
 import com.lin0721.linmusic.feature.home.data.HomeRepository
 import com.lin0721.linmusic.feature.library.data.LibraryRepository
+import com.lin0721.linmusic.feature.listendata.data.ListenDataRepository
 import com.lin0721.linmusic.feature.playlist.data.PlaylistRepository
 import com.lin0721.linmusic.feature.playlist.domain.CreatePlaylistAndAddSongUseCase
 import com.lin0721.linmusic.feature.playlist.domain.SongCollectDelegate
@@ -191,7 +192,8 @@ class PlaylistViewModel(
     private val platformDiscoverRouter: PlatformDiscoverRouter? = null,
     private val playlistContentStore: PlaylistContentStore? = null,
     private val libraryListStore: LibraryListStore? = null,
-    private val artistAvatarResolver: ArtistAvatarResolver? = null
+    private val artistAvatarResolver: ArtistAvatarResolver? = null,
+    private val listenDataRepository: ListenDataRepository? = null
 ) : ViewModel() {
 
     private val contentStore: PlaylistContentStore by lazy {
@@ -2399,6 +2401,11 @@ class PlaylistViewModel(
         userRecordJob = viewModelScope.launch {
             val dateLabel = if (type == 1) "最近一周" else "所有时间"
             _historyRecommendState.update { it.copy(selectedDate = dateLabel, songsLoading = true) }
+            // Melody 账号读自建播放记录排行，不能走网易云 /weapi/v1/play/record
+            if (userPreferences.currentPlatform.first() == MusicPlatform.MELODY) {
+                loadMelodyUserRecord(type)
+                return@launch
+            }
             val profile = userPreferences.userProfile.first()
             if (profile == null) {
                 _toastEvent.emit(AppI18n.current.playlist.toastLoginFirst)
@@ -2434,6 +2441,75 @@ class PlaylistViewModel(
                 )
             }
         }
+    }
+
+    // Melody 听歌排行：全部时间走辅助表累计，最近一周用区间明细；曲目统一转成带 trackId 的队列可播项
+    private suspend fun loadMelodyUserRecord(type: Int) {
+        val s = AppI18n.current.playlist
+        val enabled = settingsPreferences?.melodyPlatformEnabled?.first() ?: true
+        val account = userPreferences.activeAccountOf(MusicPlatform.MELODY).first()
+        if (!enabled || account == null) {
+            val message = if (!enabled) s.toastMelodyDisabled else s.toastLoginMelodyFirst
+            _toastEvent.emit(message)
+            setUiError(message)
+            _historyRecommendState.update { it.copy(songsLoading = false) }
+            return
+        }
+        val repository = listenDataRepository
+        if (repository == null) {
+            val message = AppI18n.current.social.listenData.loadFailed
+            _toastEvent.emit(message)
+            setUiError(message)
+            _historyRecommendState.update { it.copy(songsLoading = false) }
+            return
+        }
+        val period = if (type == 1) "week" else "all"
+        repository.getSongRank(period).first().fold(
+            onSuccess = { rank ->
+                val unifiedList = rank.songs.map { song ->
+                    UnifiedTrack(
+                        id = TrackId(MusicPlatform.MELODY, song.id.toString()),
+                        name = song.name,
+                        artistNames = song.artistName,
+                        coverUrl = song.coverUrl
+                    )
+                }
+                val displayTracks = unifiedList.map { it.toDisplayTrack() }
+                val playCounts = unifiedList.mapIndexed { index, track ->
+                    track.toDisplayTrack().id to rank.songs[index].playCount
+                }.toMap()
+                songQualityCache?.prefetchTracks(MusicPlatform.MELODY, unifiedList)
+                _baseUnifiedTracks.value = unifiedList
+                val (artistIds, albumIds) = buildEntityIdMaps(unifiedList, emptyList())
+                val trackIdMap = buildTrackIdMap(unifiedList)
+                val detail = PlaylistDetail(
+                    id = -2L,
+                    name = s.listenRankTitle,
+                    coverImgUrl = displayTracks.firstOrNull()?.al?.picUrl ?: "",
+                    description = s.listenRankDescription,
+                    playCount = 0L,
+                    tracks = displayTracks,
+                    trackCount = displayTracks.size
+                )
+                setUiSuccess(
+                    PlaylistUiState.Success(
+                        playlist = detail,
+                        trackPlayCounts = playCounts,
+                        platform = MusicPlatform.MELODY,
+                        artistEntityIds = artistIds,
+                        albumEntityIds = albumIds,
+                        trackIdByLegacyId = trackIdMap
+                    )
+                )
+                _historyRecommendState.update { it.copy(songsLoading = false) }
+            },
+            onFailure = { error ->
+                val message = error.toUserMessage(resourceProvider)
+                _toastEvent.emit(message)
+                setUiError(message)
+                _historyRecommendState.update { it.copy(songsLoading = false) }
+            }
+        )
     }
 
     fun playHistorySong(index: Int) {

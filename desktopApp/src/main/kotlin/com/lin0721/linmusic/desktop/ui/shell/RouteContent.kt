@@ -27,6 +27,7 @@ import com.lin0721.linmusic.desktop.ui.search.BrowsePage
 import com.lin0721.linmusic.desktop.ui.search.PlaylistCategoryPage
 import com.lin0721.linmusic.desktop.ui.search.SearchPage
 import com.lin0721.linmusic.desktop.ui.listentogether.ListenTogetherPage
+import com.lin0721.linmusic.desktop.ui.listendata.DesktopListenDataPage
 import com.lin0721.linmusic.desktop.ui.message.MessagesPage
 import com.lin0721.linmusic.core.ui.components.CollectPromptEvent
 import com.lin0721.linmusic.desktop.ui.settings.SettingsPage
@@ -149,6 +150,9 @@ internal fun RouteContent(
         DesktopRoute.RecentPlay -> RecentPlayPage(
             viewModel = frameHost.pageViewModel(entry, factory),
             controller = controller
+        )
+        DesktopRoute.ListenData -> DesktopListenDataPage(
+            viewModel = frameHost.pageViewModel(entry, factory)
         )
         is DesktopRoute.Profile -> ProfilePage(
             uid = route.uid,

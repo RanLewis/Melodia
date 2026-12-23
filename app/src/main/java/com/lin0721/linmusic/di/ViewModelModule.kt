@@ -133,7 +133,8 @@ val viewModelModule = module {
             platformDiscoverRouter = getOrNull(),
             playlistContentStore = getOrNull(),
             libraryListStore = getOrNull(),
-            artistAvatarResolver = getOrNull()
+            artistAvatarResolver = getOrNull(),
+            listenDataRepository = getOrNull()
         )
     }
     viewModelOf(::ArtistViewModel)
@@ -205,7 +206,15 @@ val viewModelModule = module {
     }
     viewModelOf(::CloudViewModel)
     viewModelOf(::DownloadsViewModel)
-    viewModelOf(::ListenDataViewModel)
+    viewModel {
+        ListenDataViewModel(
+            repository = get(),
+            playerManager = get(),
+            resourceProvider = get(),
+            songQualityCache = getOrNull(),
+            userPreferences = getOrNull()
+        )
+    }
     viewModelOf(::LocalMusicViewModel)
     viewModelOf(::LocalMusicSettingsViewModel)
     viewModelOf(::LocalTagEditorViewModel)

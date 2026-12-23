@@ -81,10 +81,13 @@ fun ProfileSidebar(
     onOpenPrivateChat: (uid: Long) -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
-    // 需要账号的入口，未登录时改为弹登录
+    // 需要账号的入口，未登录时改为弹登录；当前账号可以是网易云、酷狗或 Melody
+    val hasCurrentAccount = userProfile != null || currentAccountId?.let { id ->
+        allAccounts.any { it.accountId == id }
+    } == true
     val withLogin: (() -> Unit) -> () -> Unit = { navigate ->
         {
-            if (userProfile != null) {
+            if (hasCurrentAccount) {
                 navigate()
             } else {
                 onDismiss()

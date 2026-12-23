@@ -641,7 +641,8 @@ val desktopViewModelModule = module {
             platformDiscoverRouter = getOrNull(),
             playlistContentStore = getOrNull(),
             libraryListStore = getOrNull(),
-            artistAvatarResolver = getOrNull()
+            artistAvatarResolver = getOrNull(),
+            listenDataRepository = getOrNull()
         )
     }
     // 参数达到 Koin 构造引用的 22 个上限，显式列出避免后续新增参数静默置空
@@ -682,4 +683,12 @@ val desktopViewModelModule = module {
     singleOf(::EqualizerViewModel)
     singleOf(::LxPluginSettingsViewModel)
     single { DesktopSettingsViewModel(get(), get(), get(), get(), get(), get()) }
+    factory {
+        com.lin0721.linmusic.desktop.ui.listendata.DesktopListenDataViewModel(
+            repository = get(),
+            playerManager = get(),
+            userPreferences = get(),
+            resourceProvider = get()
+        )
+    }
 }

@@ -264,6 +264,9 @@ private fun PeriodList(
             paddedItem("highlight") {
                 HighlightSection(report.highlights, periodLabel, onHighlightClick)
             }
+            paddedItem("overview") {
+                OverviewStatsSection(report, enterProgress)
+            }
             paddedItem("daily") {
                 DailyChartSection(
                     days = report.dailyDurations,
@@ -279,6 +282,15 @@ private fun PeriodList(
                     selectedIndex = selectedPeriod,
                     onSelect = { selectedPeriod = it }
                 )
+            }
+            paddedItem("hourly") {
+                DistributionBarsSection(ld.hourlyDistributionTitle, report.hourlyDistribution, enterProgress)
+            }
+            paddedItem("weekday") {
+                DistributionBarsSection(ld.weekdayDistributionTitle, report.dayOfWeekDistribution, enterProgress)
+            }
+            paddedItem("platform") {
+                DistributionBarsSection(ld.platformDistributionTitle, report.platformDistribution, enterProgress)
             }
         }
 

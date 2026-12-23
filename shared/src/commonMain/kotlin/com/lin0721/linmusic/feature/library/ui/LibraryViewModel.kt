@@ -867,6 +867,28 @@ class LibraryViewModel(
             )
         }
 
+        // 与网易云一致插入「听歌排行」虚拟歌单，点开后按当前平台读自建播放记录排行
+        val recordPlaylist = LibraryItem(
+            id = "-2",
+            title = libStrings.listenRankTitle,
+            subtitle = libStrings.listenRankSubtitle,
+            coverUrl = mapped.firstOrNull { it.isLikedSongs }?.coverUrl
+                ?: mapped.firstOrNull()?.coverUrl.orEmpty(),
+            type = LibraryItemType.PLAYLIST,
+            updateTime = 0L,
+            trackCount = 0,
+            playCount = 0,
+            isLikedSongs = false,
+            isOwnedByMe = true,
+            lastPlayTime = 0L,
+            platform = MusicPlatform.MELODY,
+            entityId = "-2",
+            overlayRankIcon = false
+        )
+        val mappedWithRecord = mapped.toMutableList().apply {
+            if (isNotEmpty()) add(1, recordPlaylist) else add(recordPlaylist)
+        }
+
         rawNeteaseMeta = emptyMap()
         rawKugouMeta = emptyMap()
         latestLegacyEntries = externalStore.all.first()
@@ -876,7 +898,7 @@ class LibraryViewModel(
         val prevSuccess = _uiState.value as? LibraryUiState.Success
         val combinedItems = mergeOrderedIfEqual(
             prevSuccess?.allItems.orEmpty(),
-            mapped
+            mappedWithRecord
         ) { it.id }
 
         _uiState.update { state ->
@@ -884,7 +906,7 @@ class LibraryViewModel(
                 allItems = combinedItems,
                 filteredItems = (state as? LibraryUiState.Success)?.filteredItems ?: emptyList(),
                 artistCount = 0,
-                playlistCount = mapped.size,
+                playlistCount = mappedWithRecord.size,
                 albumCount = 0,
                 kugouPlaylistCount = 0,
                 kugouArtistCount = 0

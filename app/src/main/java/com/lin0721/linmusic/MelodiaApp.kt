@@ -281,6 +281,8 @@ fun MelodiaApp() {
     val browsePlatform by viewModel.browsePlatform.collectAsStateWithLifecycle()
     val isKugouEnabled by viewModel.isKugouEnabled.collectAsStateWithLifecycle()
     val kugouAccount by viewModel.kugouAccount.collectAsStateWithLifecycle()
+    val isMelodyEnabled by libraryViewModel.isMelodyEnabled.collectAsStateWithLifecycle()
+    val melodyAccount by libraryViewModel.melodyAccount.collectAsStateWithLifecycle()
     val platformCapabilities = com.lin0721.linmusic.core.platform.PlatformCapabilities.of(browsePlatform)
     // 播放队列和状态走 RoutingPlaybackController，系统播放器特有属性（ffmpeg 提示、首选输出设备）保留 PlayerManager
     val playerManager: PlayerManager = koinInject()
@@ -1058,7 +1060,12 @@ fun MelodiaApp() {
                 // 无活跃网易账号即可切回网易游客
                 showGuestEntry = userProfile == null,
                 showMessageSection = !isLocalMode && sidebarMessageEnabled && platformCapabilities.supportsPrivateMessage,
-                showListenDataEntry = browsePlatform == com.lin0721.linmusic.core.source.MusicPlatform.NETEASE,
+                showListenDataEntry = browsePlatform == com.lin0721.linmusic.core.source.MusicPlatform.NETEASE ||
+                    (
+                        browsePlatform == com.lin0721.linmusic.core.source.MusicPlatform.MELODY &&
+                            isMelodyEnabled &&
+                            melodyAccount != null
+                        ),
                 canOpenRecentPlay = !isLocalMode && (userProfile != null || (isKugouBrowseMode && kugouActive)),
                 canOpenCloud = !isLocalMode && (userProfile != null || kugouActive),
                 isLocalMode = isLocalMode,

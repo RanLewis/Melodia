@@ -254,10 +254,43 @@ class MelodyPlatformPlaylistRepository(
         unsupported("收藏歌单")
 
     override fun addTracksToPlaylist(playlistId: PlaylistId, tracks: List<UnifiedTrack>): Flow<Result<Unit>> =
-        unsupported("歌单加歌")
+        manipulatePlaylistTracksFlow(playlistId, tracks, op = "add")
 
     override fun removeTracksFromPlaylist(playlistId: PlaylistId, tracks: List<UnifiedTrack>): Flow<Result<Unit>> =
-        unsupported("歌单删歌")
+        manipulatePlaylistTracksFlow(playlistId, tracks, op = "del")
+
+    // 后端 /api/melody/playlist/manipulate/tracks：op=add/del，pid 为歌单数字 id，trackIds 为曲库歌曲 id
+    private fun manipulatePlaylistTracksFlow(
+        playlistId: PlaylistId,
+        tracks: List<UnifiedTrack>,
+        op: String
+    ): Flow<Result<Unit>> = flow {
+        if (playlistId.platform != MusicPlatform.MELODY) {
+            emit(Result.failure(IllegalArgumentException("不是 Melody 歌单: ${playlistId.canonical}")))
+            return@flow
+        }
+        val pid = playlistId.neteaseCompatibleId()
+        if (pid == null) {
+            emit(Result.failure(IllegalArgumentException("无效 Melody 歌单 ID: ${playlistId.canonical}")))
+            return@flow
+        }
+        val songIds = tracks
+            .filter { it.platform == MusicPlatform.MELODY }
+            .mapNotNull { it.id.rawId.toLongOrNull()?.takeIf { id -> id > 0L } }
+            .distinct()
+        if (songIds.isEmpty()) {
+            emit(Result.success(Unit))
+            return@flow
+        }
+        runCatching {
+            val body = Json { encodeDefaults = true }.encodeToString(
+                MelodyPlaylistTracksRequest.serializer(),
+                MelodyPlaylistTracksRequest(op = op, pid = pid, trackIds = songIds, addTimes = null)
+            )
+            gateway.postAck("/api/melody/playlist/manipulate/tracks", body)
+        }.onSuccess { emit(Result.success(Unit)) }
+            .onFailure { emit(Result.failure(it)) }
+    }
 
     override fun renamePlaylist(playlistId: PlaylistId, name: String): Flow<Result<Unit>> =
         unsupported("重命名歌单")
@@ -494,6 +527,14 @@ class MelodyPlatformArtistRepository(
     override fun getSimilarArtists(artistId: ArtistId): Flow<Result<List<UnifiedArtist>>> =
         flowOf(Result.success(emptyList()))
 }
+
+@kotlinx.serialization.Serializable
+data class MelodyPlaylistTracksRequest(
+    val op: String,
+    val pid: Long,
+    val trackIds: List<Long>,
+    val addTimes: List<Long>? = null
+)
 
 @kotlinx.serialization.Serializable
 data class MelodyBatchIds(val songIds: List<Long>)

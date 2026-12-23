@@ -2,13 +2,17 @@ package com.lin0721.linmusic.feature.listendata.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lin0721.linmusic.core.auth.UserPreferences
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.log.AppLogger
 import com.lin0721.linmusic.core.network.ResourceProvider
 import com.lin0721.linmusic.core.network.toUserMessage
+import com.lin0721.linmusic.core.platform.TrackId
+import com.lin0721.linmusic.core.platform.UnifiedTrack
 import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.QueueItem
 import com.lin0721.linmusic.core.songquality.SongQualityCache
+import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.feature.listendata.data.ListenDataRepository
 import com.lin0721.linmusic.feature.listendata.data.PERIOD_MONTH
 import com.lin0721.linmusic.feature.listendata.data.PERIOD_WEEK
@@ -22,11 +26,20 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "ListenDataViewModel"
 
+// 当前 Tab 可播放曲目的最小字段集，今日与排行共用同一套队列构造
+private data class ListenSongRef(
+    val id: Long,
+    val name: String,
+    val artistName: String,
+    val coverUrl: String
+)
+
 class ListenDataViewModel(
     private val repository: ListenDataRepository,
     val playerManager: PlaybackController,
     private val resourceProvider: ResourceProvider,
-    private val songQualityCache: SongQualityCache? = null
+    private val songQualityCache: SongQualityCache? = null,
+    private val userPreferences: UserPreferences? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ListenDataUiState())
@@ -56,37 +69,68 @@ class ListenDataViewModel(
 
     // 以当前 Tab 的歌曲列表为队列，从点击项开始播
     fun playSongAt(index: Int) {
-        val queue = when (val content = _uiState.value.content) {
-            is ListenDataContent.Today -> content.songs.map {
-                QueueItem(it.id, it.name, it.artistName, it.coverUrl)
-            }
-            is ListenDataContent.Period -> content.rank?.songs.orEmpty().map {
-                QueueItem(it.id, it.name, it.artistName, it.coverUrl)
-            }
-            else -> emptyList()
-        }
-        if (index !in queue.indices) return
-        playerManager.playQueue(queue, index, "听歌数据")
+        playRefs(currentSongs(), index)
     }
 
     fun addToPlayNext(songId: Long, name: String, artistName: String, coverUrl: String) {
-        playerManager.addToPlayNext(listOf(QueueItem(songId, name, artistName, coverUrl)))
+        viewModelScope.launch {
+            val platform = currentPlatform()
+            playerManager.addToPlayNext(
+                listOf(ListenSongRef(songId, name, artistName, coverUrl).toQueueItem(platform))
+            )
+        }
     }
 
     // 亮点卡点播。报告块不带歌手信息，能在排行里找到就走排行那条完整数据
     fun playHighlight(songId: Long) {
         val content = _uiState.value.content as? ListenDataContent.Period ?: return
         val index = content.rank?.songs.orEmpty().indexOfFirst { it.id == songId }
-        if (index != null && index >= 0) {
+        if (index >= 0) {
             playSongAt(index)
             return
         }
         val highlight = content.report?.highlights?.firstOrNull { it.songId == songId } ?: return
-        playerManager.playQueue(
-            listOf(QueueItem(highlight.songId, highlight.songName, "", highlight.coverUrl)),
-            0,
-            "听歌数据"
-        )
+        playRefs(listOf(ListenSongRef(highlight.songId, highlight.songName, "", highlight.coverUrl)), 0)
+    }
+
+    private fun currentSongs(): List<ListenSongRef> {
+        val content = _uiState.value.content
+        return when (content) {
+            is ListenDataContent.Today -> content.songs.map {
+                ListenSongRef(it.id, it.name, it.artistName, it.coverUrl)
+            }
+            is ListenDataContent.Period -> content.rank?.songs.orEmpty().map {
+                ListenSongRef(it.id, it.name, it.artistName, it.coverUrl)
+            }
+            else -> emptyList()
+        }
+    }
+
+    private suspend fun currentPlatform(): MusicPlatform =
+        userPreferences?.currentPlatform?.first() ?: MusicPlatform.NETEASE
+
+    private fun ListenSongRef.toQueueItem(platform: MusicPlatform): QueueItem =
+        if (platform == MusicPlatform.MELODY) {
+            QueueItem.fromUnified(
+                UnifiedTrack(
+                    id = TrackId(MusicPlatform.MELODY, id.toString()),
+                    name = name,
+                    artistNames = artistName,
+                    coverUrl = coverUrl
+                )
+            )
+        } else {
+            QueueItem(id, name, artistName, coverUrl)
+        }
+
+    // 队列按当前主平台构造：Melody 曲目必须带 trackId，否则会被当成网易云正数歌曲取链
+    private fun playRefs(refs: List<ListenSongRef>, index: Int) {
+        if (index !in refs.indices) return
+        viewModelScope.launch {
+            val platform = currentPlatform()
+            val queue = refs.map { it.toQueueItem(platform) }
+            playerManager.playQueue(queue, index, "听歌数据")
+        }
     }
 
     // 累计时长独立于 Tab，失败也不阻断页面主体

@@ -683,7 +683,7 @@ class ArtistViewModel(
     fun savePlaylistCollection(songId: Long, items: List<PlaylistCollectItem>, silent: Boolean = false) {
         viewModelScope.launch {
             val unified = resolveTrackForCollect(songId)
-            if (unified != null && (unified.platform != MusicPlatform.NETEASE || items.any { it.platform == MusicPlatform.KUGOU })) {
+            if (unified != null && (unified.platform != MusicPlatform.NETEASE || items.any { it.platform != MusicPlatform.NETEASE })) {
                 songCollectDelegate.saveUnified(
                     track = unified,
                     items = items,

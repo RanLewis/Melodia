@@ -90,6 +90,13 @@ private val EnListenDataStrings: ListenDataStrings = object : ListenDataStrings 
     override val friendsListeningTitle = "Friends Listening"
     override val yearlyStatsTitle = "Yearly Stats"
     override val loadFailed = "Failed to load. Please try again later."
+    override val overviewTitle = "Playback Stats"
+    override val totalPlaysLabel = "Total Plays"
+    override val platformDistributionTitle = "Platforms"
+    override val hourlyDistributionTitle = "By Hour"
+    override val weekdayDistributionTitle = "By Weekday"
+    override val periodDurationLabel = "Period Time"
+    override val unitTimes = "plays"
 
     override val periodEarlyMorning = "Late Night"
     override val periodMorning = "Morning"

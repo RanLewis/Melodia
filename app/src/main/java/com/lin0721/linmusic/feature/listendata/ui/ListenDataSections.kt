@@ -49,8 +49,10 @@ import com.lin0721.linmusic.core.ui.theme.MelodiaPress
 import com.lin0721.linmusic.core.ui.theme.MelodiaSpacing
 import com.lin0721.linmusic.core.ui.theme.RadiusCompact
 import com.lin0721.linmusic.feature.listendata.domain.DayDuration
+import com.lin0721.linmusic.feature.listendata.domain.DistributionItem
 import com.lin0721.linmusic.feature.listendata.domain.FriendListening
 import com.lin0721.linmusic.feature.listendata.domain.Highlight
+import com.lin0721.linmusic.feature.listendata.domain.ListenReport
 import com.lin0721.linmusic.feature.listendata.domain.TimePeriod
 import com.lin0721.linmusic.feature.listendata.domain.TopArtist
 import com.lin0721.linmusic.feature.listendata.domain.YearStat
@@ -567,6 +569,85 @@ fun TimePeriodSection(
                 },
                 fontSize = 11.sp,
                 modifier = Modifier.width(40.dp),
+                textAlign = TextAlign.End
+            )
+        }
+    }
+}
+
+// ======================= 自建统计总览与分布 =======================
+
+// Melody 自建后端额外提供的播放次数/周期时长/歌曲数，网易云来源字段为 0 时整块隐藏
+@Composable
+fun OverviewStatsSection(report: ListenReport, progress: Float) {
+    if (report.totalPlays <= 0 && report.totalDurationSeconds <= 0L) return
+    val ld = S.social.listenData
+    SectionTitle(ld.overviewTitle)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(MelodiaSpacing.sm)
+    ) {
+        StatCard(
+            label = ld.totalPlaysLabel,
+            value = report.totalPlays.byProgress(progress).toString(),
+            unit = ld.unitTimes
+        )
+        StatCard(
+            label = ld.periodDurationLabel,
+            value = toHoursText(report.totalDurationSeconds),
+            unit = ld.unitHours
+        )
+    }
+}
+
+// 分布类条形图：平台 / 小时 / 星期统一按播放次数降序画横条
+@Composable
+fun DistributionBarsSection(title: String, items: List<DistributionItem>, progress: Float) {
+    if (items.isEmpty()) return
+    val ld = S.social.listenData
+    val sorted = items.sortedByDescending { it.playCount }
+    val maxPlays = sorted.maxOf { it.playCount }.coerceAtLeast(1)
+    val labelWidth = if (sorted.any { it.label.length > 4 }) 68.dp else 40.dp
+    SectionTitle(title)
+    sorted.forEachIndexed { index, item ->
+        val grow = itemProgress(progress, index, sorted.size)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = item.label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.width(labelWidth)
+            )
+            Spacer(Modifier.width(MelodiaSpacing.sm))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(TrackColor)
+            ) {
+                if (item.playCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(item.playCount.toFloat() / maxPlays * grow)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+                    )
+                }
+            }
+            Spacer(Modifier.width(MelodiaSpacing.sm))
+            Text(
+                text = ld.playCountText(item.playCount),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                maxLines = 1,
+                modifier = Modifier.width(48.dp),
                 textAlign = TextAlign.End
             )
         }

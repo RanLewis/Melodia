@@ -117,6 +117,7 @@ import com.lin0721.linmusic.core.plugin.rememberPluginCommands
 import com.lin0721.linmusic.core.ui.badge.DraggableUnreadBadge
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
+import com.lin0721.linmusic.core.ui.icons.Insights
 import com.lin0721.linmusic.core.ui.icons.CloseWindow
 import com.lin0721.linmusic.core.ui.icons.Minimize
 import com.lin0721.linmusic.core.ui.icons.Check
@@ -236,6 +237,8 @@ internal fun WindowScope.TitleBar(
     onProfileClick: () -> Unit,
     onRecentClick: () -> Unit,
     onCloudClick: () -> Unit,
+    canOpenListenData: Boolean = false,
+    onListenDataClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     hasUpdate: Boolean,
     onMinimize: () -> Unit,
@@ -509,6 +512,8 @@ internal fun WindowScope.TitleBar(
                     onProfileClick = onProfileClick,
                     onRecentClick = onRecentClick,
                     onCloudClick = onCloudClick,
+                    canOpenListenData = canOpenListenData,
+                    onListenDataClick = onListenDataClick,
                     onSettingsClick = onSettingsClick,
                     hasUpdate = hasUpdate,
                     endPadding = trailingEnd
@@ -1018,6 +1023,8 @@ private fun AvatarMenu(
     onProfileClick: () -> Unit,
     onRecentClick: () -> Unit,
     onCloudClick: () -> Unit,
+    canOpenListenData: Boolean,
+    onListenDataClick: () -> Unit,
     onSettingsClick: () -> Unit,
     hasUpdate: Boolean,
     endPadding: Dp = 12.dp
@@ -1136,6 +1143,12 @@ private fun AvatarMenu(
                 AvatarMenuItem(MelodiaIcons.Cloud, strings.cloud.title) {
                     expanded = false
                     onCloudClick()
+                }
+                if (canOpenListenData) {
+                    AvatarMenuItem(MelodiaIcons.Insights, nav.sidebarListenData) {
+                        expanded = false
+                        onListenDataClick()
+                    }
                 }
             }
             MenuItem(

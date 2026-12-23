@@ -23,7 +23,22 @@ data class ListenReport(
     val podcastMinutes: Int,
     val podcastEpisodes: Int,
     val friendsListening: List<FriendListening>,
-    val friendKeywords: List<String>
+    val friendKeywords: List<String>,
+    // 以下为自建 Melody 统计补充字段：播放次数、周期总时长与多维分布；网易云来源保持默认空值
+    val totalPlays: Int = 0,
+    val totalDurationSeconds: Long = 0L,
+    val platformDistribution: List<DistributionItem> = emptyList(),
+    val hourlyDistribution: List<DistributionItem> = emptyList(),
+    val dayOfWeekDistribution: List<DistributionItem> = emptyList()
+)
+
+// 分布类图表数据：平台 / 小时 / 星期等维度统一用播放次数占比画条形
+data class DistributionItem(
+    val key: String,
+    val label: String,
+    val playCount: Int,
+    val minutes: Int,
+    val percent: Double
 )
 
 // 服务端编排好的亮点，label 与 valueText 均为其现成文案（「最多收听」「12次」）
@@ -83,7 +98,9 @@ data class RankSong(
     val name: String,
     val artistName: String,
     val coverUrl: String,
-    val playCount: Int
+    val playCount: Int,
+    // 该周期内累计播放秒数，网易云来源无此字段时为 0
+    val playDurationSeconds: Long = 0L
 )
 
 // 今日播放

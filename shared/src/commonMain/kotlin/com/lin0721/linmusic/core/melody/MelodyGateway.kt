@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -141,6 +142,46 @@ class MelodyGateway(
         bodyJson: String,
         decoder: KSerializer<T>
     ): T = requestWithAuth(effectiveBaseUrl() + path, bodyJson.toRequestBody(JSON_MEDIA), decoder, retried = false)
+
+    /**
+     * 操作型 POST：后端 data 为空（成功只回 code=200）时也视为成功。
+     * 歌单增删曲目等接口走 ok(undefined)，data 字段可能缺失，不能用要求 data 非空的 [post]。
+     */
+    suspend fun postAck(path: String, bodyJson: String) {
+        requestAck(
+            url = effectiveBaseUrl() + path,
+            body = bodyJson.toRequestBody(JSON_MEDIA),
+            retried = false
+        )
+    }
+
+    private suspend fun requestAck(
+        url: String,
+        body: okhttp3.RequestBody?,
+        retried: Boolean
+    ) {
+        val token = ensureToken(force = false)
+        val builder = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+        if (body != null) builder.header("Content-Type", "application/json")
+        if (body != null) builder.post(body) else builder.get()
+        val text = execute(builder.build())
+        val envelope = runCatching {
+            json.decodeFromString(MelodyEnvelope.serializer(JsonElement.serializer()), text)
+        }.getOrElse { throw AppError.BizError(-1, "Melody 后端响应解析失败") }
+        val unauthorized = envelope.code == 401 || envelope.code == 403
+        if (unauthorized && !retried) {
+            cachedToken = null
+            preferences.setBackendToken("")
+            requestAck(url, body, retried = true)
+            return
+        }
+        if (envelope.code != 200) {
+            throw AppError.BizError(envelope.code, envelope.message.ifBlank { "Melody 后端返回异常" })
+        }
+    }
 
     /** 后端账号资料，用于生成 Melody 平台账号；带 401 重登重放。 */
     suspend fun fetchAccount(): MelodyAccountResponseDto =

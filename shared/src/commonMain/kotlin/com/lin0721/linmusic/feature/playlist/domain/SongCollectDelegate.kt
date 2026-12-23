@@ -199,6 +199,16 @@ class SongCollectDelegate(
             val track = externalSongLikes.find(songId)?.toUnified()
                 ?: externalSongLikes.findUnified(legacySongId = songId)
             if (track == null) {
+                // 找不到曲目也要把本次 songId 落到状态，否则收藏弹窗会一直停在 loading
+                val platform = userPreferences.currentPlatform.first()
+                _state.update {
+                    it.copy(
+                        songId = songId,
+                        isLoading = false,
+                        collectItems = emptyList(),
+                        currentPlatform = platform
+                    )
+                }
                 onToast(AppI18n.current.playlist.toastSongNotFound)
                 return
             }
@@ -206,13 +216,33 @@ class SongCollectDelegate(
             return
         }
         val currentPlatform = userPreferences.currentPlatform.first()
+        if (currentPlatform == MusicPlatform.MELODY) {
+            // Melody 平台下列表由 Melody 账号歌单组成，网易云正数曲目按歌曲 id 直接进统一收藏链路
+            val trackId = TrackId.netease(songId)
+            val unified = externalSongLikes.findUnified(trackId = trackId, legacySongId = songId)
+                ?: UnifiedTrack(id = trackId, name = "")
+            prepareUnified(unified, likedSongIds, displaySongIdOverride = songId, onToast = onToast)
+            return
+        }
         val profile = if (currentPlatform == MusicPlatform.NETEASE) userPreferences.userProfile.first() else null
         val kugouAccount = if (currentPlatform == MusicPlatform.KUGOU && isKugouActive()) {
             userPreferences.activeAccountOf(MusicPlatform.KUGOU).first()
         } else {
             null
         }
-        if (profile == null && kugouAccount == null) return
+        if (profile == null && kugouAccount == null) {
+            // 未登录时没有可列出的歌单，也要落到本次歌曲，避免弹窗停在 loading
+            _state.update {
+                it.copy(
+                    songId = songId,
+                    isLoading = false,
+                    collectItems = emptyList(),
+                    currentPlatform = currentPlatform
+                )
+            }
+            onToast(AppI18n.current.playlist.toastLoginRequired)
+            return
+        }
 
         val neteasePlaylists = if (profile != null) {
             ownPlaylists(profile.uid, songId, onToast) ?: emptyList()
@@ -354,23 +384,52 @@ class SongCollectDelegate(
                 return
             }
         }
+        val displaySongId = displaySongIdOverride ?: QueueItem.fromUnified(track).songId
+
+        // 校验失败也必须把 songId/loading 落到本次请求，否则收藏弹窗始终处于「等待另一首歌」而一直转圈
+        suspend fun abortCollect(message: String) {
+            _state.update {
+                it.copy(
+                    songId = displaySongId,
+                    isLoading = false,
+                    collectItems = emptyList(),
+                    trackId = track.id,
+                    currentPlatform = currentPlatform
+                )
+            }
+            onToast(message)
+        }
+
         val profile = if (currentPlatform == MusicPlatform.NETEASE) userPreferences.userProfile.first() else null
         val kugouAccount = if (currentPlatform == MusicPlatform.KUGOU) {
             if (!(settingsPreferences?.kugouPlatformEnabled?.first() ?: true)) {
-                onToast(AppI18n.current.playlist.toastKugouDisabled)
+                abortCollect(AppI18n.current.playlist.toastKugouDisabled)
                 return
             }
             if (isKugouActive()) userPreferences.activeAccountOf(MusicPlatform.KUGOU).first() else null
         } else {
             null
         }
-        if (profile == null && kugouAccount == null) {
+        val melodyAccount = if (currentPlatform == MusicPlatform.MELODY) {
+            if (!(settingsPreferences?.melodyPlatformEnabled?.first() ?: true)) {
+                abortCollect(AppI18n.current.playlist.toastMelodyDisabled)
+                return
+            }
+            val acc = userPreferences.activeAccountOf(MusicPlatform.MELODY).first()
+            if (acc == null) {
+                abortCollect(AppI18n.current.playlist.toastLoginMelodyFirst)
+                return
+            }
+            acc
+        } else {
+            null
+        }
+        if (profile == null && kugouAccount == null && melodyAccount == null) {
             val s = AppI18n.current.playlist
-            onToast(if (currentPlatform == MusicPlatform.KUGOU) s.toastLoginKugouFirst else s.toastLoginRequired)
+            abortCollect(if (currentPlatform == MusicPlatform.KUGOU) s.toastLoginKugouFirst else s.toastLoginRequired)
             return
         }
 
-        val displaySongId = displaySongIdOverride ?: QueueItem.fromUnified(track).songId
         val neteasePlaylists = if (profile != null) {
             ownPlaylists(profile.uid, displaySongId, onToast) ?: emptyList()
         } else {
@@ -378,6 +437,11 @@ class SongCollectDelegate(
         }
         val kugouPlaylists = if (kugouAccount != null) {
             ownKugouPlaylists(kugouAccount.accountId, displaySongId)
+        } else {
+            emptyList()
+        }
+        val melodyPlaylists: List<UnifiedUserPlaylist> = if (melodyAccount != null) {
+            ownMelodyPlaylists(melodyAccount.accountId, displaySongId)
         } else {
             emptyList()
         }
@@ -449,14 +513,58 @@ class SongCollectDelegate(
             )
         }
 
+        val melodyItems = melodyPlaylists.mapIndexed { index, playlist ->
+            val rawPlaylistId = playlist.id.rawId.toLongOrNull() ?: 0L
+            // 后端歌单列表按 sort 升序返回，sort=0 的「喜欢的音乐」固定排第一
+            val likedPl = playlist.isLikedPlaylist || index == 0 || isLikedSongsPlaylist(playlist.name, rawPlaylistId, null)
+            PlaylistCollectItem(
+                playlistId = melodyUiPlaylistId(playlist.id),
+                playlistName = playlist.name,
+                coverUrl = playlist.coverUrl,
+                isInitiallyContains = false,
+                isContains = false,
+                trackCount = playlist.trackCount,
+                entityId = playlist.id,
+                platform = MusicPlatform.MELODY,
+                isLikedPlaylist = likedPl
+            )
+        }
+
         _state.update {
             it.copy(
                 songId = displaySongId,
                 isLoading = false,
-                collectItems = neteaseItems + kugouItems,
+                collectItems = neteaseItems + kugouItems + melodyItems,
                 trackId = track.id,
                 currentPlatform = currentPlatform
             )
+        }
+
+        val router = platformPlaylistRouter
+        // Melody 歌单列表先展示，再并发回查各歌单详情补齐已包含的勾选状态（含混排在 Melody 歌单里的异源曲目）
+        if (melodyPlaylists.isNotEmpty() && router != null) {
+            coroutineScope {
+                melodyPlaylists.forEach { playlist ->
+                    launch {
+                        val detail = router.getPlaylistDetail(playlist.id).firstOrNull()?.getOrNull() ?: return@launch
+                        val contains = detail.trackIds.any { it == track.id } || detail.tracks.any { it.id == track.id }
+                        if (contains) {
+                            _state.update { state ->
+                                if (state.trackId != track.id) return@update state
+                                state.copy(
+                                    collectItems = state.collectItems.map { item ->
+                                        if (item.entityId == playlist.id) {
+                                            item.copy(isInitiallyContains = true, isContains = true)
+                                        } else {
+                                            item
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // 对未缓存的酷狗歌单后台补齐是否已包含该酷狗曲目
@@ -467,7 +575,6 @@ class SongCollectDelegate(
         } else {
             emptyList()
         }
-        val router = platformPlaylistRouter
         if (unvisitedKugou.isEmpty() || router == null || kugouAccountId == null) return
         coroutineScope {
             unvisitedKugou.forEach { playlist ->
@@ -491,6 +598,27 @@ class SongCollectDelegate(
                 }
             }
         }
+    }
+
+    private fun melodyUiPlaylistId(playlistId: PlaylistId): Long =
+        -1L - playlistId.canonical.hashCode().toLong().absoluteValue
+
+    // 1/4/5 号（All / Most Played / Weekly）是服务端自动生成的虚拟歌单，没有映射行、后端拒绝增删
+    private fun isSystemMelodyPlaylist(playlist: UnifiedUserPlaylist): Boolean {
+        val rawId = playlist.id.rawId.toLongOrNull()
+        if (rawId != null && rawId in setOf(1L, 4L, 5L)) return true
+        return playlist.name.trim() in setOf("All", "Most Played", "Weekly")
+    }
+
+    private suspend fun ownMelodyPlaylists(accountId: AccountId, songId: Long): List<UnifiedUserPlaylist> {
+        val router = platformLibraryRouter ?: return emptyList()
+        return router.getUserPlaylists(accountId).firstOrNull()?.getOrNull()
+            ?.filter {
+                !it.isCollected &&
+                    it.id.platform == MusicPlatform.MELODY &&
+                    !isSystemMelodyPlaylist(it)
+            }
+            .orEmpty()
     }
 
     private fun resolveNeteaseCollectCover(
@@ -695,6 +823,22 @@ class SongCollectDelegate(
 
         items.forEach { item ->
             if (item.isContains == item.isInitiallyContains) return@forEach
+            if (item.platform == MusicPlatform.MELODY) {
+                val targetPlaylistId = item.entityId ?: return@forEach
+                if (router != null) {
+                    val res = if (item.isContains) {
+                        router.addTracksToPlaylist(targetPlaylistId, listOf(track)).firstOrNull()
+                    } else {
+                        router.removeTracksFromPlaylist(targetPlaylistId, listOf(track)).firstOrNull()
+                    }
+                    res?.onSuccess {
+                        playlistContentStore?.markPlaylistDirty(targetPlaylistId)
+                    }?.onFailure { onToast(it.toUserMessage(resourceProvider)) }
+                } else {
+                    onToast(AppI18n.current.playlist.toastMelodyDisabled)
+                }
+                return@forEach
+            }
             if (item.platform == MusicPlatform.KUGOU) {
                 val targetPlaylistId = item.entityId ?: return@forEach
                 if (currentPlatform == MusicPlatform.KUGOU && item.isLikedPlaylist) {
@@ -813,8 +957,11 @@ class SongCollectDelegate(
             onToast(AppI18n.current.playlist.toastSongNotFound)
             return
         }
+        val currentPlatform = userPreferences.currentPlatform.first()
         if (items.any { it.platform == MusicPlatform.KUGOU } ||
-            userPreferences.currentPlatform.first() == MusicPlatform.KUGOU
+            items.any { it.platform == MusicPlatform.MELODY } ||
+            currentPlatform == MusicPlatform.KUGOU ||
+            currentPlatform == MusicPlatform.MELODY
         ) {
             val trackId = TrackId.netease(songId)
             val resolved = externalSongLikes.findUnified(trackId, songId) ?: UnifiedTrack(id = trackId, name = "")

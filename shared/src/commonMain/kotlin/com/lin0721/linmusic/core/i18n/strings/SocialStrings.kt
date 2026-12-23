@@ -89,6 +89,13 @@ interface ListenDataStrings {
     val friendsListeningTitle: String
     val yearlyStatsTitle: String
     val loadFailed: String
+    val overviewTitle: String
+    val totalPlaysLabel: String
+    val platformDistributionTitle: String
+    val hourlyDistributionTitle: String
+    val weekdayDistributionTitle: String
+    val periodDurationLabel: String
+    val unitTimes: String
 
     val periodEarlyMorning: String
     val periodMorning: String

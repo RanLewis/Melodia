@@ -5,6 +5,7 @@ import com.lin0721.linmusic.core.platform.PlatformEnablement
 import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.feature.listendata.data.ListenDataRepository
 import com.lin0721.linmusic.feature.listendata.domain.DayDuration
+import com.lin0721.linmusic.feature.listendata.domain.DistributionItem
 import com.lin0721.linmusic.feature.listendata.domain.Highlight
 import com.lin0721.linmusic.feature.listendata.domain.ListenReport
 import com.lin0721.linmusic.feature.listendata.domain.RankSong
@@ -51,7 +52,8 @@ class MelodyListenDataRepository(
                 songs = dto.songs.map {
                     RankSong(
                         id = it.id, name = it.name, artistName = it.artistName,
-                        coverUrl = it.coverUrl, playCount = it.playCount
+                        coverUrl = it.coverUrl, playCount = it.playCount,
+                        playDurationSeconds = it.playDurationSec
                     )
                 }
             )
@@ -104,10 +106,19 @@ class ListenDataPlatformRouter(
 }
 
 @Serializable
-data class MelodyPlayTotalDto(val totalDuration: Long = 0L)
+data class MelodyPlayTotalDto(
+    val totalDuration: Long = 0L,
+    val totalPlays: Int = 0,
+    val distinctSongCount: Int = 0
+)
 
 @Serializable
-data class MelodyPlayTodayDto(val songs: List<MelodyRankSongDto> = emptyList(), val listenMinutes: Int = 0)
+data class MelodyPlayTodayDto(
+    val songs: List<MelodyRankSongDto> = emptyList(),
+    val listenMinutes: Int = 0,
+    val totalPlays: Int = 0,
+    val hourlyDistribution: List<MelodyDistributionDto> = emptyList()
+)
 
 @Serializable
 data class MelodyPlayRankDto(val totalCount: Int = 0, val songs: List<MelodyRankSongDto> = emptyList())
@@ -118,7 +129,8 @@ data class MelodyRankSongDto(
     val name: String = "",
     val artistName: String = "",
     val coverUrl: String = "",
-    val playCount: Int = 0
+    val playCount: Int = 0,
+    val playDurationSec: Long = 0L
 )
 
 @Serializable
@@ -129,21 +141,37 @@ data class MelodyPlayStatsDto(
     val timePeriods: List<MelodyTimePeriodDto> = emptyList(),
     val topSongs: List<MelodyRankSongDto> = emptyList(),
     val topArtists: List<MelodyTopArtistDto> = emptyList(),
-    val distinctSongCount: Int = 0
+    val distinctSongCount: Int = 0,
+    val totalPlays: Int = 0,
+    val totalDurationSec: Long = 0L,
+    val platformDistribution: List<MelodyDistributionDto> = emptyList(),
+    val hourlyDistribution: List<MelodyDistributionDto> = emptyList(),
+    val dayOfWeekDistribution: List<MelodyDistributionDto> = emptyList()
 )
 
 @Serializable
 data class MelodyDayDurationDto(
     val label: String = "",
     val fullLabel: String = "",
-    val minutes: Int = 0
+    val minutes: Int = 0,
+    val playCount: Int = 0
 )
 
 @Serializable
 data class MelodyTimePeriodDto(
     val key: String = "",
     val label: String = "",
-    val minutes: Int = 0
+    val minutes: Int = 0,
+    val playCount: Int = 0
+)
+
+@Serializable
+data class MelodyDistributionDto(
+    val key: String = "",
+    val label: String = "",
+    val playCount: Int = 0,
+    val minutes: Int = 0,
+    val percent: Double = 0.0
 )
 
 @Serializable
@@ -152,11 +180,16 @@ data class MelodyTopArtistDto(
     val name: String = "",
     val coverUrl: String = "",
     val playCount: Int = 0,
+    val playDurationSec: Long = 0L,
     val countText: String = ""
 )
 
 @Serializable
-data class MelodyPlayYearDto(val yearItems: List<MelodyYearItemDto> = emptyList())
+data class MelodyPlayYearDto(
+    val yearItems: List<MelodyYearItemDto> = emptyList(),
+    val totalPlays: Int = 0,
+    val totalDurationSec: Long = 0L
+)
 
 @Serializable
 data class MelodyYearItemDto(
@@ -192,5 +225,29 @@ private fun MelodyPlayStatsDto.toListenReport(): ListenReport = ListenReport(
     podcastMinutes = 0,
     podcastEpisodes = 0,
     friendsListening = emptyList(),
-    friendKeywords = emptyList()
+    friendKeywords = emptyList(),
+    totalPlays = totalPlays,
+    totalDurationSeconds = totalDurationSec,
+    platformDistribution = platformDistribution.map { it.toDomain() },
+    hourlyDistribution = hourlyDistribution.map { it.toDomain() },
+    dayOfWeekDistribution = dayOfWeekDistribution.map { it.toDomain() }
 )
+
+private fun MelodyDistributionDto.toDomain(): DistributionItem = DistributionItem(
+    key = key,
+    label = distributionLabel(key, label),
+    playCount = playCount,
+    minutes = minutes,
+    percent = percent
+)
+
+// 播放上报的 platform 为 melodia-android 这类客户端标识，统计展示时换成易读名称
+private fun distributionLabel(key: String, fallback: String): String = when {
+    key.startsWith("melodia-android") -> "Android"
+    key.startsWith("melodia-windows") -> "Windows"
+    key.startsWith("melodia-macos") -> "macOS"
+    key.startsWith("melodia-linux") -> "Linux"
+    key.startsWith("melodia-desktop") -> "Desktop"
+    fallback.isNotBlank() -> fallback
+    else -> key.ifBlank { "—" }
+}

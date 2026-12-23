@@ -24,6 +24,7 @@ import com.lin0721.linmusic.core.platform.AccountId
 import com.lin0721.linmusic.core.platform.AlbumId
 import com.lin0721.linmusic.core.platform.ArtistId
 import com.lin0721.linmusic.core.platform.UnifiedArtist
+import com.lin0721.linmusic.core.platform.UnifiedTrack
 import com.lin0721.linmusic.core.download.CLOUD_ORIGINAL_LEVEL
 import com.lin0721.linmusic.core.download.DownloadTrackInfo
 import com.lin0721.linmusic.core.download.SongDownloader
@@ -737,22 +738,55 @@ class PlayerViewModel(
     // 打开"收藏到歌单"面板前先拉取歌单勾选状态
     fun prepareCollectDialog(songId: Long) {
         viewModelScope.launch {
-            songCollectDelegate.prepare(songId, songLikeRepository.likedSongIds.value) { _toastEvent.emit(it) }
+            val unified = resolveQueueUnifiedTrack(songId)
+            if (unified != null) {
+                songCollectDelegate.prepareUnified(
+                    track = unified,
+                    likedSongIds = songLikeRepository.likedSongIds.value,
+                    displaySongIdOverride = songId,
+                    onToast = { _toastEvent.emit(it) }
+                )
+            } else {
+                songCollectDelegate.prepare(songId, songLikeRepository.likedSongIds.value) { _toastEvent.emit(it) }
+            }
         }
+    }
+
+    // Melody 曲目在队列里的 songId 是负数占位，收藏链路需拿到统一曲目，不能按网易云正数 songId 反查
+    private fun resolveQueueUnifiedTrack(songId: Long): UnifiedTrack? {
+        val item = playerManager.currentQueueItem.value?.takeIf { it.songId == songId }
+            ?: playerManager.queue.value.firstOrNull { it.songId == songId }
+            ?: return null
+        val isMelody = item.effectivePlatform == MusicPlatform.MELODY || item.external?.platform == MusicPlatform.MELODY
+        return if (isMelody) item.toUnifiedTrack() else null
     }
 
     fun savePlaylistCollection(songId: Long, items: List<PlaylistCollectItem>, silent: Boolean = false) {
         viewModelScope.launch {
-            songCollectDelegate.save(
-                songId = songId,
-                items = items,
-                silent = silent,
-                likedSongIds = songLikeRepository.likedSongIds.value,
-                onToast = { _toastEvent.emit(it) },
-                onLikedChanged = { newLiked ->
-                    songLikeRepository.syncLikedSongIds(newLiked)
-                }
-            )
+            val unified = resolveQueueUnifiedTrack(songId)
+            if (unified != null) {
+                songCollectDelegate.saveUnified(
+                    track = unified,
+                    items = items,
+                    likedSongIds = songLikeRepository.likedSongIds.value,
+                    onToast = { _toastEvent.emit(it) },
+                    onLikedChanged = { newLiked ->
+                        songLikeRepository.syncLikedSongIds(newLiked)
+                    },
+                    silent = silent
+                )
+            } else {
+                songCollectDelegate.save(
+                    songId = songId,
+                    items = items,
+                    silent = silent,
+                    likedSongIds = songLikeRepository.likedSongIds.value,
+                    onToast = { _toastEvent.emit(it) },
+                    onLikedChanged = { newLiked ->
+                        songLikeRepository.syncLikedSongIds(newLiked)
+                    }
+                )
+            }
         }
     }
 

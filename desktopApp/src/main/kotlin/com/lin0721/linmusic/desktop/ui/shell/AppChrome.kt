@@ -71,6 +71,7 @@ internal fun WindowScope.AppTitleBar(
     val isLocalMode = currentPlatform == MusicPlatform.LOCAL
     val activeNeteaseAccount by deps.userPreferences.activeAccountOf(MusicPlatform.NETEASE).collectAsState(initial = null)
     val activeKugouAccount by deps.userPreferences.activeAccountOf(MusicPlatform.KUGOU).collectAsState(initial = null)
+    val activeMelodyAccount by deps.userPreferences.activeAccountOf(MusicPlatform.MELODY).collectAsState(initial = null)
     val kugouPlatformEnabled by deps.settingsPreferences.kugouPlatformEnabled.collectAsState(initial = true)
     val melodyPlatformEnabled by deps.settingsPreferences.melodyPlatformEnabled.collectAsState(initial = true)
     val browsePlatform by deps.homeViewModel.browsePlatform.collectAsState()
@@ -324,6 +325,11 @@ internal fun WindowScope.AppTitleBar(
         },
         onRecentClick = { state.navigate(DesktopRoute.RecentPlay) },
         onCloudClick = state::openCloud,
+        canOpenListenData = currentAccountId != null && (
+            (currentPlatform == MusicPlatform.NETEASE && userProfile != null) ||
+                (currentPlatform == MusicPlatform.MELODY && melodyPlatformEnabled && activeMelodyAccount != null)
+            ),
+        onListenDataClick = { state.navigate(DesktopRoute.ListenData) },
         onSettingsClick = { state.navigate(DesktopRoute.Settings) },
         hasUpdate = availableUpdate != null,
         onMinimize = {

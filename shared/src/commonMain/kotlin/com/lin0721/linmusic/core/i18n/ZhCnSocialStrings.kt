@@ -85,6 +85,13 @@ private val ZhCnListenDataStrings: ListenDataStrings = object : ListenDataString
     override val friendsListeningTitle = "好友在听"
     override val yearlyStatsTitle = "历年收听"
     override val loadFailed = "加载失败，请稍后重试"
+    override val overviewTitle = "播放统计"
+    override val totalPlaysLabel = "播放次数"
+    override val platformDistributionTitle = "平台分布"
+    override val hourlyDistributionTitle = "小时分布"
+    override val weekdayDistributionTitle = "星期分布"
+    override val periodDurationLabel = "周期时长"
+    override val unitTimes = "次"
 
     override val periodEarlyMorning = "凌晨"
     override val periodMorning = "早上"
