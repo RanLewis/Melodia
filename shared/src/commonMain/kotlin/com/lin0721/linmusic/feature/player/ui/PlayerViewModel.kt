@@ -1062,8 +1062,8 @@ class PlayerViewModel(
         }
         // Melody 平台开启时，回忆坐标读取自建统计的首次收听/累计次数/累计时长，
         // 覆盖网易云百科里的同名卡片；失败不影响百科其余信息展示。
-        if (statSongId != null && melodyGateway != null && settingsPreferences.melodyPlatformEnabled.first()) {
-            val gateway = melodyGateway
+        val gateway = melodyGateway
+        if (statSongId != null && gateway != null && settingsPreferences.melodyPlatformEnabled.first()) {
             var memory = gateway.fetchPlayMemory(statSongId).getOrNull()
             if (memory == null || memory.playCount <= 0) {
                 // 首播时上报与回忆卡并发，等上报成功信号到达后补拉一次，避免第一次听歌看不到回忆卡
