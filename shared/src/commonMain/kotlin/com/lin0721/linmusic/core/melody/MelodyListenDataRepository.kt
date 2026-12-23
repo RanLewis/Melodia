@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
 
 /**
- * Melody 自建听歌数据仓储：直接消费 /api/melody/play/*，映射成 Melodia 已有的 ListenData 领域模型，
+ * Melody 自建听歌数据仓储：直接消费 /api/melody/play/ 系列接口，映射成 Melodia 已有的 ListenData 领域模型，
  * 使「累计时长 / 今日 / 周月排行与报告 / 历年」在 Melody 平台下完整可用，无需改动 ViewModel 与 UI。
  */
 class MelodyListenDataRepository(
