@@ -19,6 +19,7 @@ import com.lin0721.linmusic.core.librarystore.LibraryListStore
 import com.lin0721.linmusic.core.melody.MelodyBatchSongIdsRequest
 import com.lin0721.linmusic.core.melody.MelodyGateway
 import com.lin0721.linmusic.core.melody.MelodySongDto
+import com.lin0721.linmusic.core.melody.melodyStatSongId
 import com.lin0721.linmusic.core.platform.AccountId
 import com.lin0721.linmusic.core.platform.AlbumId
 import com.lin0721.linmusic.core.platform.ArtistId
@@ -76,6 +77,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.lin0721.linmusic.core.model.CommentItem
 import com.lin0721.linmusic.core.model.CommentUser
 import com.lin0721.linmusic.core.comment.data.CommentSortType
@@ -778,6 +780,8 @@ class PlayerViewModel(
                         val isLiked = (currentItem?.effectiveTrackId in songLikeRepository.likedTrackIds.value) ||
                             ((songId > 0L || isExternalSong(songId)) && songId in songLikeRepository.likedSongIds.value)
                         val isLocalOnly = songId <= 0L && !isExternalTrack
+                        // 回忆卡与播放统计共用的统一曲库 id：Melody 平台曲目队列 songId 为负数占位
+                        val statSongId = currentItem?.melodyStatSongId() ?: songId.takeIf { it > 0L }
                         val queueAlbumName = currentItem?.albumName?.trim()?.takeIf { it.isNotEmpty() }
                             ?: currentItem?.kugouMeta?.albumName?.trim()?.takeIf { it.isNotEmpty() }
                             ?: external?.albumName?.trim()?.takeIf { it.isNotEmpty() }
@@ -813,7 +817,6 @@ class PlayerViewModel(
                             // 负数占位 id 请求网易接口必然失败，歌词由 LyricsResolver 另行处理
                             if (songId > 0L) {
                                 launch { loadSongDetail(songId) }
-                                launch { loadSongWiki(songId) }
                                 launch { loadChorus(songId) }
                                 launch { commentsController.load("R_SO_4_$songId") }
                             } else if (kugouEnabled && platformCommentRouter != null) {
@@ -831,6 +834,7 @@ class PlayerViewModel(
                                 launch { commentsController.load(qqSongThreadId(qqSongIdResolver.resolve(external) ?: 0L)) }
                             }
                             if (kugouEnabled) launch { loadKugouTrackSidebar(currentItem) }
+                            if (statSongId != null) launch { loadSongWiki(songId, statSongId) }
                         }
                     }
                 }
@@ -1038,39 +1042,47 @@ class PlayerViewModel(
     }
 
     // 异步加载歌曲详情与音乐百科信息
-    private suspend fun loadSongWiki(songId: Long) {
-        _songDetailState.update { it.copy(isSongWikiLoading = true) }
-        playerRepository.getSongWiki(songId).collect { result ->
-            val wiki = result.getOrNull()
-            _songDetailState.update { state ->
-                state.copy(
-                    songWiki = wiki,
-                    albumName = resolveEffectiveAlbumName(
-                        songDetail = state.songDetail,
-                        kugouLinks = state.kugouLinks,
-                        songWiki = wiki
+    private suspend fun loadSongWiki(songId: Long, statSongId: Long? = songId.takeIf { it > 0L }) {
+        // 网易云百科只对正数曲库 id 有意义；Melody 等非网易云曲目直接走自建回忆卡
+        if (songId > 0L) {
+            _songDetailState.update { it.copy(isSongWikiLoading = true) }
+            playerRepository.getSongWiki(songId).collect { result ->
+                val wiki = result.getOrNull()
+                _songDetailState.update { state ->
+                    state.copy(
+                        songWiki = wiki,
+                        albumName = resolveEffectiveAlbumName(
+                            songDetail = state.songDetail,
+                            kugouLinks = state.kugouLinks,
+                            songWiki = wiki
+                        )
                     )
-                )
+                }
             }
         }
         // Melody 平台开启时，回忆坐标读取自建统计的首次收听/累计次数/累计时长，
         // 覆盖网易云百科里的同名卡片；失败不影响百科其余信息展示。
-        if (songId > 0L && melodyGateway != null && settingsPreferences.melodyPlatformEnabled.first()) {
-            melodyGateway.fetchPlayMemory(songId).getOrNull()?.let { memory ->
-                if (memory.playCount > 0 || !memory.firstListenText.isNullOrBlank()) {
-                    _songDetailState.update { state ->
-                        state.copy(songWiki = (state.songWiki ?: SongWikiData()).copy(
-                            musicMemory = SongMusicMemory(
-                                firstListenDate = memory.firstListenText.orEmpty(),
-                                season = memory.firstListenSeason.orEmpty(),
-                                period = memory.firstListenPeriod.orEmpty(),
-                                playCount = memory.playCount,
-                                playCountText = if (memory.totalDurationSec > 0) {
-                                    "累计收听 ${formatMelodyListenDuration(memory.totalDurationSec)}"
-                                } else ""
-                            )
-                        ))
-                    }
+        if (statSongId != null && melodyGateway != null && settingsPreferences.melodyPlatformEnabled.first()) {
+            val gateway = melodyGateway
+            var memory = gateway.fetchPlayMemory(statSongId).getOrNull()
+            if (memory == null || memory.playCount <= 0) {
+                // 首播时上报与回忆卡并发，等上报成功信号到达后补拉一次，避免第一次听歌看不到回忆卡
+                withTimeoutOrNull(1_500L) { gateway.playReported.first { it == statSongId } }
+                memory = gateway.fetchPlayMemory(statSongId).getOrNull()
+            }
+            if (memory != null && (memory.playCount > 0 || !memory.firstListenText.isNullOrBlank())) {
+                _songDetailState.update { state ->
+                    state.copy(songWiki = (state.songWiki ?: SongWikiData()).copy(
+                        musicMemory = SongMusicMemory(
+                            firstListenDate = memory.firstListenText.orEmpty(),
+                            season = memory.firstListenSeason.orEmpty(),
+                            period = memory.firstListenPeriod.orEmpty(),
+                            playCount = memory.playCount,
+                            playCountText = if (memory.totalDurationSec > 0) {
+                                "累计收听 ${formatMelodyListenDuration(memory.totalDurationSec)}"
+                            } else ""
+                        )
+                    ))
                 }
             }
         }

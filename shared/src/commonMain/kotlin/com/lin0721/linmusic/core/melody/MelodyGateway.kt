@@ -3,6 +3,9 @@ package com.lin0721.linmusic.core.melody
 import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
 import com.lin0721.linmusic.core.network.AppError
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +52,10 @@ class MelodyGateway(
     private val loginMutex = Mutex()
     @Volatile
     private var loginFailAtMs = 0L
+
+    private val _playReported = MutableSharedFlow<Long>(extraBufferCapacity = 64)
+    /** 上报成功后的曲库 songId，供播放页在首播并发时等上报落库再补拉回忆卡。 */
+    val playReported: SharedFlow<Long> = _playReported.asSharedFlow()
 
     companion object {
         private const val LOGIN_COOLDOWN_MS = 30_000L
@@ -137,7 +144,9 @@ class MelodyGateway(
             MelodyPlayReportRequest.serializer(),
             MelodyPlayReportRequest(songId = songId)
         )
-        post("/api/melody/play/report", body, MelodyPlayReportDto.serializer())
+        post("/api/melody/play/report", body, MelodyPlayReportDto.serializer()).also {
+            _playReported.emit(songId)
+        }
     }
 
     /** 单曲首次收听时间 + 累计次数，用于播放页「回忆坐标」卡片。 */

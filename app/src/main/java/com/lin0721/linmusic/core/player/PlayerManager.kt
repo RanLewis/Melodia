@@ -38,6 +38,7 @@ import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.localmusic.LocalMusicApi
 import com.lin0721.linmusic.core.log.AppLogger
 import com.lin0721.linmusic.core.melody.MelodyGateway
+import com.lin0721.linmusic.core.melody.melodyStatSongId
 import com.lin0721.linmusic.core.model.OutputAudioInfo
 import com.lin0721.linmusic.core.model.PlaybackQuality
 import com.lin0721.linmusic.core.model.PlaybackSourceInfo
@@ -2502,16 +2503,17 @@ class PlayerManager(
     // 酷狗曲目通过跨平台路由上报历史；其余负数 id 为外部换源或未匹配本地曲目，不上报网易打卡
     private fun reportStartPlay(mediaItem: MediaItem) {
         val songId = mediaItem.mediaId.toLongOrNull() ?: return
+        val item = queueItemFor(songId)
         // Melody 自有统计：开始播放即记完整播放 1 次，不依赖时长和结束回调；
-        // 正数 songId 一律上报，由后端按曲库是否存在决定计数或记 uncollected，因此各平台都能复用。
-        if (songId > 0L && melodyGateway != null) {
+        // 队列 songId 对非网易云平台是负数占位，先换算成统一曲库正整数 id，跨平台同口径。
+        val statSongId = item?.melodyStatSongId() ?: songId.takeIf { it > 0L }
+        if (statSongId != null && melodyGateway != null) {
             scope.launch {
                 if (!settingsPreferences.melodyPlatformEnabled.first()) return@launch
-                melodyGateway.reportPlay(songId)
-                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=$songId", it) }
+                melodyGateway.reportPlay(statSongId)
+                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=$statSongId", it) }
             }
         }
-        val item = queueItemFor(songId)
         val source = playbackQueue.playSource.value
         reportingSource = source
         if (item?.effectivePlatform == MusicPlatform.KUGOU) {
