@@ -60,6 +60,14 @@ class MelodyGateway(
     companion object {
         private const val LOGIN_COOLDOWN_MS = 30_000L
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+
+        // 上报 platform 用 melodia-<端> 区分来源；后端 platform 为开放字符串，无需改后端
+        const val CLIENT_ANDROID = "melodia-android"
+        const val CLIENT_WINDOWS = "melodia-windows"
+        const val CLIENT_MACOS = "melodia-macos"
+        const val CLIENT_LINUX = "melodia-linux"
+        const val CLIENT_DESKTOP = "melodia-desktop"
+        const val CLIENT_DEFAULT = "melodia"
     }
 
     suspend fun effectiveBaseUrl(): String =
@@ -139,10 +147,13 @@ class MelodyGateway(
         get("/api/melody/auth/nuser/account/get", emptyMap(), MelodyAccountResponseDto.serializer())
 
     /** 一次播放 = 完整播放整首歌记 1 次；不依赖时长与结束回调，任何平台都可复用。 */
-    suspend fun reportPlay(songId: Long): Result<MelodyPlayReportDto> = runCatching {
+    suspend fun reportPlay(
+        songId: Long,
+        platform: String = CLIENT_DEFAULT
+    ): Result<MelodyPlayReportDto> = runCatching {
         val body = json.encodeToString(
             MelodyPlayReportRequest.serializer(),
-            MelodyPlayReportRequest(songId = songId)
+            MelodyPlayReportRequest(songId = songId, platform = platform)
         )
         post("/api/melody/play/report", body, MelodyPlayReportDto.serializer()).also {
             _playReported.emit(songId)
@@ -224,7 +235,8 @@ data class MelodyLoginData(
 
 @Serializable
 data class MelodyPlayReportRequest(
-    val songId: Long
+    val songId: Long,
+    val platform: String = MelodyGateway.CLIENT_DEFAULT
 )
 
 @Serializable

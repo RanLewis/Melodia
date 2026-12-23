@@ -1863,14 +1863,26 @@ class MpvPlaybackController(
         )
     }
 
+    /** 桌面端按操作系统区分上报来源，与 Android 的 melodia-android 对齐 */
+    private fun melodiaDesktopClient(): String {
+        val os = System.getProperty("os.name").orEmpty()
+        return when {
+            os.startsWith("Windows", ignoreCase = true) -> MelodyGateway.CLIENT_WINDOWS
+            os.startsWith("Mac", ignoreCase = true) -> MelodyGateway.CLIENT_MACOS
+            os.startsWith("Linux", ignoreCase = true) -> MelodyGateway.CLIENT_LINUX
+            else -> MelodyGateway.CLIENT_DESKTOP
+        }
+    }
+
     private fun beginReporting(item: QueueItem) {
         // Melody 自有统计：一次播放记 1 次，跨平台复用同一曲库 songId，不依赖时长与结束回调
         val statSongId = item.melodyStatSongId()
         if (statSongId != null && melodyGateway != null) {
+            val platform = melodiaDesktopClient()
             scope.launch {
                 if (!settingsPreferences.melodyPlatformEnabled.first()) return@launch
-                melodyGateway.reportPlay(statSongId)
-                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=$statSongId", it) }
+                melodyGateway.reportPlay(statSongId, platform)
+                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=$statSongId platform=$platform", it) }
             }
         }
         if (item.effectivePlatform == MusicPlatform.KUGOU) {

@@ -2510,8 +2510,8 @@ class PlayerManager(
         if (statSongId != null && melodyGateway != null) {
             scope.launch {
                 if (!settingsPreferences.melodyPlatformEnabled.first()) return@launch
-                melodyGateway.reportPlay(statSongId)
-                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=$statSongId", it) }
+                melodyGateway.reportPlay(statSongId, MelodyGateway.CLIENT_ANDROID)
+                    .onFailure { AppLogger.w(TAG, "Melody 播放统计上报失败 songId=$statSongId platform=${MelodyGateway.CLIENT_ANDROID}", it) }
             }
         }
         val source = playbackQueue.playSource.value
