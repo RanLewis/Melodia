@@ -685,12 +685,27 @@ class PlayerViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            combine(
+                userPreferences.currentPlatform,
+                userPreferences.activeAccountOf(MusicPlatform.MELODY)
+            ) { platform, account -> platform to account }
+                .distinctUntilChanged()
+                .collect { (platform, account) ->
+                    if (platform == MusicPlatform.MELODY && account != null) {
+                        loadLikedSongIdsUseCase()
+                    }
+                }
+        }
     }
 
-    // 负数 id 里只有外部平台/酷狗歌曲能喜欢，本地文件的占位 id 不行
+    // 负数 id 里只有外部平台/酷狗/Melody 曲库歌曲能喜欢，本地文件的占位 id 不行
     private fun isExternalSong(songId: Long): Boolean =
         songId < 0L && playerManager.queue.value.any {
-            it.songId == songId && (it.external != null || it.trackId?.platform == MusicPlatform.KUGOU)
+            it.songId == songId && it.effectivePlatform != MusicPlatform.LOCAL &&
+                (it.external != null ||
+                    it.trackId?.platform == MusicPlatform.KUGOU ||
+                    it.trackId?.platform == MusicPlatform.MELODY)
         }
 
     fun toggleLike() {

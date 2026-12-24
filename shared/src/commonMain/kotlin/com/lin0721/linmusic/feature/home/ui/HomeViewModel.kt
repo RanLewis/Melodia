@@ -97,6 +97,7 @@ import com.lin0721.linmusic.feature.playlist.ui.KUGOU_DAILY_RECOMMEND_ID
 import com.lin0721.linmusic.feature.playlist.ui.kugouRankEntityId
 import com.lin0721.linmusic.feature.playlist.ui.parseKugouRankEntityId
 import com.lin0721.linmusic.core.kugou.runCatchingCancellable
+import com.lin0721.linmusic.core.melody.isMelodyLikedPlaylist
 import com.lin0721.linmusic.core.librarystore.LibraryListStore
 import com.lin0721.linmusic.core.platform.AccountId
 import com.lin0721.linmusic.core.preferences.SettingsPreferences
@@ -105,6 +106,10 @@ import com.lin0721.linmusic.feature.playlist.data.PlaylistRepository
 import kotlinx.coroutines.flow.combine
 
 private const val TAG = "HomeViewModel"
+
+// Melody 首页：顶部歌单区最多展示几个、为你推荐随机抽几首
+private const val MELODY_TOP_PLAYLIST_COUNT = 8
+private const val MELODY_PICKED_SONG_COUNT = 30
 
 // 首页 ViewModel
 class HomeViewModel(
@@ -503,15 +508,36 @@ class HomeViewModel(
         val targetPlatform = resolveEffectiveBrowsePlatform()
         val discoverRouter = platformDiscoverRouter
         if (targetPlatform == MusicPlatform.MELODY) {
-            val playlists = runCatchingCancellable {
-                melodyUserPlaylistRepository?.userPlaylists()?.getOrNull().orEmpty()
-            }.getOrDefault(emptyList())
-            return Result.success(
-                HomeFeedData(
-                    browsePlatform = MusicPlatform.MELODY,
-                    melodyPlaylists = playlists
+            return coroutineScope {
+                val repo = melodyUserPlaylistRepository
+                val playlistsDeferred = async<List<UnifiedPlaylist>> {
+                    runCatchingCancellable {
+                        repo?.userPlaylists()?.getOrNull().orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+                // 为你推荐：从喜欢歌曲 id 里随机抽 30 首，再批量取详情；未登录或失败时给空
+                val pickedDeferred = async<List<UnifiedTrack>> {
+                    if (repo == null) return@async emptyList()
+                    val account = userPreferences.activeAccountOf(MusicPlatform.MELODY).first()
+                        ?: return@async emptyList()
+                    runCatchingCancellable {
+                        val likedIds = repo.likedSongIds().getOrNull().orEmpty()
+                        if (likedIds.isEmpty()) {
+                            emptyList()
+                        } else {
+                            repo.songsByIds(likedIds.shuffled().take(MELODY_PICKED_SONG_COUNT))
+                                .getOrNull().orEmpty()
+                        }
+                    }.getOrDefault(emptyList())
+                }
+                Result.success(
+                    HomeFeedData(
+                        browsePlatform = MusicPlatform.MELODY,
+                        melodyPlaylists = playlistsDeferred.await(),
+                        melodyPickedTracks = pickedDeferred.await()
+                    )
                 )
-            )
+            }
         }
         if (targetPlatform == MusicPlatform.KUGOU && discoverRouter != null) {
             coroutineScope {
@@ -1122,7 +1148,18 @@ class HomeViewModel(
                 }
             }
             HomeCardKind.SONG -> {
-                if (card.platform == MusicPlatform.KUGOU) {
+                if (card.platform == MusicPlatform.MELODY) {
+                    val tracks = (_uiState.value as? HomeUiState.Success)?.data?.melodyPickedTracks.orEmpty()
+                    val index = tracks.indexOfFirst { it.id.canonical == card.entityId }
+                    if (index >= 0) {
+                        val queueItems = tracks.map(QueueItem::fromUnified)
+                        playerManager.playQueue(
+                            queueItems,
+                            index,
+                            shelfTitle.ifBlank { AppI18n.current.home.melodyPickedTitle }
+                        )
+                    }
+                } else if (card.platform == MusicPlatform.KUGOU) {
                     val data = (_uiState.value as? HomeUiState.Success)?.data ?: return
                     val tracks = resolveKugouShelfTracks(data, card.entityId, shelfCards)
                     val index = tracks.indexOfFirst { it.id.canonical == card.entityId }
@@ -1182,7 +1219,13 @@ class HomeViewModel(
                 }
             }
             HomeCardKind.SONG -> {
-                if (card.platform == MusicPlatform.KUGOU) {
+                if (card.platform == MusicPlatform.MELODY) {
+                    val track = (_uiState.value as? HomeUiState.Success)?.data
+                        ?.melodyPickedTracks
+                        ?.firstOrNull { it.id.canonical == card.entityId }
+                        ?: return
+                    addUnifiedTrackToPlayNext(track)
+                } else if (card.platform == MusicPlatform.KUGOU) {
                     val data = (_uiState.value as? HomeUiState.Success)?.data ?: return
                     val track = resolveKugouShelfTracks(data, card.entityId, emptyList())
                         .firstOrNull { it.id.canonical == card.entityId }
@@ -1261,25 +1304,52 @@ class HomeViewModel(
         }
     }
 
-    // Lewis Melody 首页：把后端曲库歌单铺成一组可点开的货架
+    // Lewis Melody 首页（仿 Spotify 三联）：顶部 8 个我的歌单 → 为你推荐（红心随机 30 首）→ 全部歌单网格
     private fun buildMelodySections(data: HomeFeedData): List<HomeSection> {
-        if (data.melodyPlaylists.isEmpty()) return emptyList()
-        return listOf(
-            HomeSection.Shelf(
-                blockCode = "melody_playlists",
-                title = "Lewis Melody 曲库歌单",
-                cards = data.melodyPlaylists.map { playlist ->
+        val home = AppI18n.current.home
+        val playlistCards = data.melodyPlaylists.map { playlist ->
+            HomeSectionCard(
+                platform = MusicPlatform.MELODY,
+                entityId = playlist.id.canonical,
+                kind = HomeCardKind.PLAYLIST,
+                title = playlist.name,
+                coverUrl = playlist.coverUrl,
+                caption = playlist.creator?.nickname.orEmpty(),
+                overlayLikedHeart = isMelodyLikedPlaylist(playlist.id.rawId, playlist.name)
+            )
+        }
+        val sections = mutableListOf<HomeSection>()
+        if (playlistCards.isNotEmpty()) {
+            sections += HomeSection.Quick(
+                items = playlistCards.take(MELODY_TOP_PLAYLIST_COUNT),
+                title = home.melodyTopPlaylistsTitle
+            )
+        }
+        if (data.melodyPickedTracks.isNotEmpty()) {
+            sections += HomeSection.SongGrid(
+                blockCode = "melody_picked",
+                title = home.melodyPickedTitle,
+                cards = data.melodyPickedTracks.map { track ->
                     HomeSectionCard(
                         platform = MusicPlatform.MELODY,
-                        entityId = playlist.id.canonical,
-                        kind = HomeCardKind.PLAYLIST,
-                        title = playlist.name,
-                        coverUrl = playlist.coverUrl,
-                        caption = playlist.creator?.nickname.orEmpty()
+                        entityId = track.id.canonical,
+                        kind = HomeCardKind.SONG,
+                        title = track.name,
+                        coverUrl = track.coverUrl,
+                        caption = track.artistNames,
+                        artist = track.artistNames
                     )
                 }
             )
-        )
+        }
+        if (playlistCards.isNotEmpty()) {
+            sections += HomeSection.PlaylistGrid(
+                blockCode = "melody_all",
+                title = home.melodyAllPlaylistsTitle,
+                cards = playlistCards
+            )
+        }
+        return sections
     }
 
     private fun buildNeteaseSections(

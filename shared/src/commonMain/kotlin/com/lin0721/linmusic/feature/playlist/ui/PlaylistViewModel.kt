@@ -623,6 +623,10 @@ class PlaylistViewModel(
                 setSyntheticError { it.playlist.kugouPlaylistServiceUnavailable }
                 return@launch
             }
+            // Melody 页面打开时同步拉一次红心列表，曲目行与收藏弹窗才能显示已喜欢状态
+            if (platform == MusicPlatform.MELODY) {
+                runCatching { loadLikedSongIdsUseCase() }
+            }
             observeContentStore(key)
         }
     }

@@ -4,6 +4,8 @@ import com.lin0721.linmusic.core.auth.AccountEvents
 import com.lin0721.linmusic.core.auth.UserPreferences
 import com.lin0721.linmusic.core.kugou.KugouLikeService
 import com.lin0721.linmusic.core.librarystore.PlaylistContentStore
+import com.lin0721.linmusic.core.melody.MELODY_LIKED_PLAYLIST_ID
+import com.lin0721.linmusic.core.melody.MelodyGateway
 import com.lin0721.linmusic.core.network.apiFlow
 import com.lin0721.linmusic.core.platform.KugouTrackMeta
 import com.lin0721.linmusic.core.platform.PlaylistId
@@ -42,7 +44,9 @@ class SongLikeRepositoryImpl(
     private val userPreferences: UserPreferences? = null,
     private val resolveUnifiedTrack: (suspend (TrackId?, Long?) -> UnifiedTrack?)? = null,
     private val isKugouEnabled: suspend () -> Boolean = { true },
-    private val playlistContentStoreProvider: (() -> PlaylistContentStore?)? = null
+    private val playlistContentStoreProvider: (() -> PlaylistContentStore?)? = null,
+    private val melodyGateway: MelodyGateway? = null,
+    private val isMelodyEnabled: suspend () -> Boolean = { true }
 ) : SongLikeRepository {
 
     private val stateLock = Any()
@@ -54,6 +58,9 @@ class SongLikeRepositoryImpl(
     private val neteaseExternalPendingAdds = HashMap<Long, TrackId?>()
     private val neteaseExternalPendingRemoves = HashSet<Long>()
     private val neteaseExternalPendingRemoveTracks = HashSet<TrackId>()
+
+    // Melody 红心：以曲库 songId 存，后端喜欢歌单是 sort=0 的固定歌单
+    private var melodyLikedIds: Set<Long> = emptySet()
 
     private val kugouLikedPlaylistId = MutableStateFlow<PlaylistId?>(null)
     private var kugouLikedTracks: Set<TrackId> = emptySet()
@@ -148,6 +155,13 @@ class SongLikeRepositoryImpl(
                             }
                         }
 
+                        MusicPlatform.MELODY -> {
+                            synchronized(stateLock) {
+                                melodyLikedIds = emptySet()
+                                rebuildStatesLocked()
+                            }
+                        }
+
                         else -> Unit
                     }
                 }
@@ -169,10 +183,41 @@ class SongLikeRepositoryImpl(
         }
     }
 
+    override suspend fun loadMelodyLikedSongIds(): Result<Set<Long>> {
+        val gateway = melodyGateway ?: return Result.failure(IllegalStateException("Melody 服务不可用"))
+        if (!isMelodyEnabled()) {
+            synchronized(stateLock) {
+                melodyLikedIds = emptySet()
+                rebuildStatesLocked()
+            }
+            return Result.success(emptySet())
+        }
+        if (userPreferences?.activeAccountOf(MusicPlatform.MELODY)?.first() == null) {
+            synchronized(stateLock) {
+                melodyLikedIds = emptySet()
+                rebuildStatesLocked()
+            }
+            return Result.success(emptySet())
+        }
+        val result = runCatching { gateway.fetchLikedSongIds().filterTo(HashSet()) { it > 0L } }
+        result.onSuccess { ids ->
+            synchronized(stateLock) {
+                melodyLikedIds = ids
+                rebuildStatesLocked()
+            }
+        }
+        return result
+    }
+
     override fun likeSong(songId: Long, like: Boolean): Flow<Result<Unit>> = flow {
         if (songId > 0L) {
+            val trackId = if (resolvePrimaryPlatform() == MusicPlatform.MELODY) {
+                TrackId.of(MusicPlatform.MELODY, songId.toString())
+            } else {
+                TrackId.netease(songId)
+            }
             likeTrack(
-                trackId = TrackId.netease(songId),
+                trackId = trackId,
                 like = like,
                 legacyExternalId = songId
             ).collect { emit(it) }
@@ -224,6 +269,10 @@ class SongLikeRepositoryImpl(
                     emit(Result.failure(IllegalStateException("请先登录酷狗账号")))
                     return@flow
                 }
+                emit(Result.failure(IllegalStateException("找不到该歌曲信息，无法收藏")))
+            }
+
+            MusicPlatform.MELODY -> {
                 emit(Result.failure(IllegalStateException("找不到该歌曲信息，无法收藏")))
             }
 
@@ -326,6 +375,31 @@ class SongLikeRepositoryImpl(
                 } else {
                     emit(performKugouExternalLike(trackId, like, title, legacyExternalId, track))
                 }
+            }
+
+            MusicPlatform.MELODY -> {
+                if (!isMelodyEnabled()) {
+                    emit(Result.failure(IllegalStateException("Lewis Melody 平台已关闭")))
+                    return@flow
+                }
+                if (melodyGateway == null) {
+                    emit(Result.failure(IllegalStateException("Melody 服务不可用")))
+                    return@flow
+                }
+                if (userPreferences?.activeAccountOf(MusicPlatform.MELODY)?.first() == null) {
+                    emit(Result.failure(IllegalStateException("请先登录 Melody 账号")))
+                    return@flow
+                }
+                if (trackId.platform != MusicPlatform.MELODY) {
+                    emit(Result.failure(IllegalStateException("Melody 喜欢列表仅支持 Melody 曲库歌曲")))
+                    return@flow
+                }
+                val melodyId = trackId.rawId.toLongOrNull()?.takeIf { it > 0L }
+                if (melodyId == null) {
+                    emit(Result.failure(IllegalArgumentException("无效的 Melody 曲目 ID: ${trackId.canonical}")))
+                    return@flow
+                }
+                emit(performMelodyLike(melodyId, like))
             }
 
             else -> emit(Result.failure(IllegalStateException("请先登录账号")))
@@ -639,6 +713,32 @@ class SongLikeRepositoryImpl(
         return result
     }
 
+    private suspend fun performMelodyLike(trackId: Long, like: Boolean): Result<Unit> {
+        val gateway = melodyGateway ?: return Result.failure(IllegalStateException("Melody 服务不可用"))
+        val wasLikedBefore = synchronized(stateLock) {
+            val prev = trackId in melodyLikedIds
+            melodyLikedIds = if (like) melodyLikedIds + trackId else melodyLikedIds - trackId
+            rebuildStatesLocked()
+            prev
+        }
+        val result = runCatching { gateway.setSongLike(trackId, like) }
+        if (result.isSuccess) {
+            playlistContentStoreProvider?.invoke()?.markPlaylistDirty(
+                PlaylistId.of(MusicPlatform.MELODY, MELODY_LIKED_PLAYLIST_ID.toString())
+            )
+        } else {
+            synchronized(stateLock) {
+                melodyLikedIds = when {
+                    like && !wasLikedBefore -> melodyLikedIds - trackId
+                    !like && wasLikedBefore -> melodyLikedIds + trackId
+                    else -> melodyLikedIds
+                }
+                rebuildStatesLocked()
+            }
+        }
+        return result
+    }
+
     private suspend fun isKugouLoggedIn(): Boolean =
         userPreferences?.activeAccountOf(MusicPlatform.KUGOU)?.first() != null
 
@@ -662,6 +762,14 @@ class SongLikeRepositoryImpl(
                     if (legacyId != null && legacyId < 0L) {
                         songIds.add(legacyId)
                     }
+                }
+            }
+
+            MusicPlatform.MELODY -> {
+                melodyLikedIds.forEach { id ->
+                    val trackId = TrackId.of(MusicPlatform.MELODY, id.toString())
+                    trackIds.add(trackId)
+                    addTrackSongIds(songIds, trackId)
                 }
             }
 

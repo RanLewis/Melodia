@@ -52,7 +52,8 @@ fun RecentPlaySection(
     items: List<HomeSectionCard>,
     isPersonalFm: Boolean,
     onClick: (HomeSectionCard) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = ""
 ) {
     if (items.isEmpty()) return
 
@@ -71,6 +72,12 @@ fun RecentPlaySection(
     val shownItems = items.take(columns * rows)
 
     Column(modifier = modifier.fillMaxWidth().padding(top = MelodiaSpacing.sm)) {
+        if (title.isNotBlank()) {
+            HomeSectionTitle(
+                text = title,
+                modifier = Modifier.padding(horizontal = HomeEdgePadding)
+            )
+        }
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()

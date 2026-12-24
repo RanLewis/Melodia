@@ -8,7 +8,25 @@ sealed interface HomeSection {
 
     data class Quick(
         val items: List<HomeSectionCard>,
+        // 桌面端顶部网格标题；为空时沿用默认的「最近播放」
+        val title: String = "",
         override val key: String = "quick"
+    ) : HomeSection
+
+    // 歌单网格：Melody 首页「全部歌单」/ Spotify 风格铺满多列
+    data class PlaylistGrid(
+        val blockCode: String,
+        val title: String,
+        val cards: List<HomeSectionCard>,
+        override val key: String = "playlist_grid_${blockCode}_$title"
+    ) : HomeSection
+
+    // 歌曲网格：Melody 首页「为你推荐」从红心随机抽出的歌曲
+    data class SongGrid(
+        val blockCode: String,
+        val title: String,
+        val cards: List<HomeSectionCard>,
+        override val key: String = "song_grid_${blockCode}_$title"
     ) : HomeSection
 
     data class Daily(

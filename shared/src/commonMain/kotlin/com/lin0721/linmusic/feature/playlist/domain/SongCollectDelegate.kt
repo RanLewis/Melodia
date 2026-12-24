@@ -4,6 +4,8 @@ import com.lin0721.linmusic.core.auth.UserPreferences
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.librarystore.LibraryListStore
 import com.lin0721.linmusic.core.librarystore.PlaylistContentStore
+import com.lin0721.linmusic.core.melody.MELODY_LIKED_PLAYLIST_ID
+import com.lin0721.linmusic.core.melody.isMelodyLikedPlaylist
 import com.lin0721.linmusic.core.model.isLikedSongsPlaylist
 import com.lin0721.linmusic.core.network.ResourceProvider
 import com.lin0721.linmusic.core.network.toUserMessage
@@ -136,6 +138,19 @@ class SongCollectDelegate(
                     null
                 } else {
                     MusicPlatform.NETEASE
+                }
+            }
+
+            MusicPlatform.MELODY -> {
+                val enabled = settingsPreferences?.melodyPlatformEnabled?.first() ?: true
+                if (!enabled) {
+                    onToast(s.toastMelodyDisabled)
+                    null
+                } else if (userPreferences.activeAccountOf(MusicPlatform.MELODY).first() == null) {
+                    onToast(s.toastLoginMelodyFirst)
+                    null
+                } else {
+                    MusicPlatform.MELODY
                 }
             }
 
@@ -445,6 +460,10 @@ class SongCollectDelegate(
         } else {
             emptyList()
         }
+        // 红心状态以服务端最新为准：打开收藏面板前刷新一次 Melody 喜欢列表
+        if (currentPlatform == MusicPlatform.MELODY && melodyAccount != null) {
+            runCatching { songLikeRepository.loadMelodyLikedSongIds() }
+        }
 
         val unifiedEntries = externalStore.allUnified.first()
         val legacyEntries = externalStore.all.first()
@@ -513,16 +532,15 @@ class SongCollectDelegate(
             )
         }
 
-        val melodyItems = melodyPlaylists.mapIndexed { index, playlist ->
-            val rawPlaylistId = playlist.id.rawId.toLongOrNull() ?: 0L
-            // 后端歌单列表按 sort 升序返回，sort=0 的「喜欢的音乐」固定排第一
-            val likedPl = playlist.isLikedPlaylist || index == 0 || isLikedSongsPlaylist(playlist.name, rawPlaylistId, null)
+        val melodyItems = melodyPlaylists.map { playlist ->
+            val likedPl = playlist.isLikedPlaylist || isMelodyLikedPlaylist(playlist.id.rawId, playlist.name)
+            val contains = if (likedPl) isTrackLiked else false
             PlaylistCollectItem(
                 playlistId = melodyUiPlaylistId(playlist.id),
                 playlistName = playlist.name,
                 coverUrl = playlist.coverUrl,
-                isInitiallyContains = false,
-                isContains = false,
+                isInitiallyContains = contains,
+                isContains = contains,
                 trackCount = playlist.trackCount,
                 entityId = playlist.id,
                 platform = MusicPlatform.MELODY,
@@ -542,28 +560,31 @@ class SongCollectDelegate(
 
         val router = platformPlaylistRouter
         // Melody 歌单列表先展示，再并发回查各歌单详情补齐已包含的勾选状态（含混排在 Melody 歌单里的异源曲目）
+        // 喜欢歌单的勾选状态已由本地红心直接给出，无需再拉详情
         if (melodyPlaylists.isNotEmpty() && router != null) {
             coroutineScope {
-                melodyPlaylists.forEach { playlist ->
-                    launch {
-                        val detail = router.getPlaylistDetail(playlist.id).firstOrNull()?.getOrNull() ?: return@launch
-                        val contains = detail.trackIds.any { it == track.id } || detail.tracks.any { it.id == track.id }
-                        if (contains) {
-                            _state.update { state ->
-                                if (state.trackId != track.id) return@update state
-                                state.copy(
-                                    collectItems = state.collectItems.map { item ->
-                                        if (item.entityId == playlist.id) {
-                                            item.copy(isInitiallyContains = true, isContains = true)
-                                        } else {
-                                            item
+                melodyPlaylists
+                    .filterNot { it.isLikedPlaylist || isMelodyLikedPlaylist(it.id.rawId, it.name) }
+                    .forEach { playlist ->
+                        launch {
+                            val detail = router.getPlaylistDetail(playlist.id).firstOrNull()?.getOrNull() ?: return@launch
+                            val contains = detail.trackIds.any { it == track.id } || detail.tracks.any { it.id == track.id }
+                            if (contains) {
+                                _state.update { state ->
+                                    if (state.trackId != track.id) return@update state
+                                    state.copy(
+                                        collectItems = state.collectItems.map { item ->
+                                            if (item.entityId == playlist.id) {
+                                                item.copy(isInitiallyContains = true, isContains = true)
+                                            } else {
+                                                item
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
-                }
             }
         }
 
@@ -825,6 +846,24 @@ class SongCollectDelegate(
             if (item.isContains == item.isInitiallyContains) return@forEach
             if (item.platform == MusicPlatform.MELODY) {
                 val targetPlaylistId = item.entityId ?: return@forEach
+                if (item.isLikedPlaylist) {
+                    // 喜欢歌单走后端红心接口，与快捷红心共用同一份状态
+                    songLikeRepository.likeTrack(
+                        trackId = track.id,
+                        like = item.isContains,
+                        title = track.name,
+                        kugouMeta = track.kugouMeta,
+                        legacyExternalId = legacySongId,
+                        track = track
+                    ).firstOrNull()
+                        ?.onSuccess {
+                            playlistContentStore?.markPlaylistDirty(
+                                PlaylistId.of(MusicPlatform.MELODY, MELODY_LIKED_PLAYLIST_ID.toString())
+                            )
+                        }
+                        ?.onFailure { onToast(it.toUserMessage(resourceProvider)) }
+                    return@forEach
+                }
                 if (router != null) {
                     val res = if (item.isContains) {
                         router.addTracksToPlaylist(targetPlaylistId, listOf(track)).firstOrNull()

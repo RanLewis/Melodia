@@ -177,7 +177,6 @@ private const val HOVER_FADE_MS = 150
 
 // 卡片外宽仍是 CardWidth，内边距让出悬停衬底
 private val CardInnerPadding = 8.dp
-private val CardCoverSize = CardWidth - CardInnerPadding * 2
 private val ShelfCardGap = 8.dp
 
 // 抵消卡片内边距，让封面左缘与标题对齐在 24dp
@@ -258,6 +257,8 @@ fun HomePage(
                 is HomeSection.Quick -> section.items.asSequence()
                 is HomeSection.Daily -> section.items.asSequence()
                 is HomeSection.Shelf -> section.cards.asSequence()
+                is HomeSection.PlaylistGrid -> section.cards.asSequence()
+                is HomeSection.SongGrid -> section.cards.asSequence()
             }
         }
         .map { it.coverUrl }
@@ -597,6 +598,28 @@ private fun HomeFeed(
                                     onJumpToToplists = jumpToToplists
                                 )
                             }
+                            is HomeSection.PlaylistGrid -> Box(reflow()) {
+                                HomeCardGrid(
+                                    title = section.title,
+                                    blockCode = section.blockCode,
+                                    cards = section.cards,
+                                    viewModel = viewModel,
+                                    navigator = navigator,
+                                    onPlaylistClick = onPlaylistClick,
+                                    onJumpToToplists = jumpToToplists
+                                )
+                            }
+                            is HomeSection.SongGrid -> Box(reflow()) {
+                                HomeCardGrid(
+                                    title = section.title,
+                                    blockCode = section.blockCode,
+                                    cards = section.cards,
+                                    viewModel = viewModel,
+                                    navigator = navigator,
+                                    onPlaylistClick = onPlaylistClick,
+                                    onJumpToToplists = jumpToToplists
+                                )
+                            }
                         }
                     }
                     if (data.isLoadingMore) {
@@ -702,7 +725,7 @@ private fun RecentGridContent(
     )
     val heightModifier = if (gridHeight != targetHeight) Modifier.height(gridHeight).clipToBounds() else Modifier
     Column(Modifier.padding(horizontal = RecentGridPadding), verticalArrangement = Arrangement.spacedBy(RecentGridGap)) {
-        SectionTitle(S.explore.recent.title, horizontalPadding = 0)
+        SectionTitle(section.title.ifBlank { S.explore.recent.title }, horizontalPadding = 0)
         FlowRow(
             modifier = Modifier.fillMaxWidth().then(heightModifier),
             horizontalArrangement = Arrangement.spacedBy(RecentGridGap),
@@ -713,7 +736,9 @@ private fun RecentGridContent(
                 key("${card.platform}_${card.entityId}") {
                     val neteaseId = if (card.platform == MusicPlatform.NETEASE) card.entityId.toLongOrNull() else null
                     val isSubscribed = neteaseId != null && neteaseId in subscribedPlaylistIds
-                    val playCard: () -> Unit = { viewModel.playCard(card, section.items, AppI18n.current.explore.recent.title) }
+                    val playCard: () -> Unit = {
+                        viewModel.playCard(card, section.items, section.title.ifBlank { AppI18n.current.explore.recent.title })
+                    }
                     RecentTile(
                         card = card,
                         viewModel = viewModel,
@@ -858,6 +883,76 @@ private fun RecentTile(
                         val ok = copyTextToClipboard("https://music.163.com/playlist?id=$neteaseId")
                         navigator.showMessage(if (ok) AppI18n.current.player.share.linkCopiedToast else AppI18n.current.desktop.copyFailedToast)
                     })
+                }
+            }
+        }
+    }
+}
+
+// Melody 首页的多列卡片网格：按窗口宽度自适应列数，卡片撑满整行（Spotify 风格）
+@Composable
+private fun HomeCardGrid(
+    title: String,
+    blockCode: String,
+    cards: List<HomeSectionCard>,
+    viewModel: HomeViewModel,
+    navigator: DesktopNavigator,
+    onPlaylistClick: (id: Long, title: String) -> Unit,
+    onJumpToToplists: () -> Unit
+) {
+    if (cards.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val horizontalPadding = 24.dp
+        val available = maxWidth - horizontalPadding * 2
+        val columns = ((available + ShelfCardGap) / (CardWidth + ShelfCardGap)).toInt().coerceAtLeast(2)
+        val tileWidth = (available - ShelfCardGap * (columns - 1)) / columns
+        Column(
+            Modifier.padding(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            SectionTitle(title, horizontalPadding = 0)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ShelfCardGap),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                maxItemsInEachRow = columns
+            ) {
+                cards.forEachIndexed { index, card ->
+                    key("${blockCode}_${card.platform}_${card.kind}_${card.entityId}_$index") {
+                        val play: () -> Unit = { viewModel.playCard(card, cards, title) }
+                        val nextLabel = if (card.kind == HomeCardKind.SONG || card.kind == HomeCardKind.VOICE) {
+                            S.home.playNext
+                        } else {
+                            S.desktop.playAllNextAction
+                        }
+                        val contextMenuContent: (@Composable MenuScope.(onDismiss: () -> Unit) -> Unit) = { onDismiss ->
+                            MenuItem(S.home.playNow, icon = MelodiaIcons.Play, onClick = {
+                                onDismiss()
+                                play()
+                            })
+                            MenuItem(nextLabel, icon = MelodiaIcons.Queue, onClick = {
+                                onDismiss()
+                                viewModel.addCardToPlayNext(card)
+                            })
+                        }
+                        CardTile(
+                            coverUrl = card.coverUrl,
+                            title = card.title,
+                            caption = card.caption,
+                            typeLabel = card.typeLabel(),
+                            onPlay = play,
+                            contextMenuContent = contextMenuContent,
+                            width = tileWidth
+                        ) {
+                            handleHomeCardTarget(
+                                target = viewModel.openTargetOf(card),
+                                navigator = navigator,
+                                onPlaylistClick = onPlaylistClick,
+                                onPlayFallback = play,
+                                onJumpToToplists = onJumpToToplists
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1125,9 +1220,11 @@ internal fun CardTile(
     typeLabel: String? = null,
     onPlay: (() -> Unit)? = null,
     contextMenuContent: (@Composable MenuScope.(onDismiss: () -> Unit) -> Unit)? = null,
+    width: Dp = CardWidth,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val coverSize = width - CardInnerPadding * 2
     val hovered by interaction.collectIsHoveredAsState()
     val density = LocalDensity.current
     var tileHeightPx by remember { mutableIntStateOf(0) }
@@ -1140,7 +1237,7 @@ internal fun CardTile(
     )
     Box {
         Column(
-            Modifier.width(CardWidth).clip(RoundedCornerShape(TileRadius)).background(background)
+            Modifier.width(width).clip(RoundedCornerShape(TileRadius)).background(background)
                 .hoverable(interaction)
                 .onSizeChanged { tileHeightPx = it.height }
                 .then(
@@ -1158,7 +1255,7 @@ internal fun CardTile(
                 .clickable(onClick = onClick).padding(CardInnerPadding)
         ) {
             Box {
-                Cover(coverUrl, CardCoverSize, shape = RoundedCornerShape(TileRadius))
+                Cover(coverUrl, coverSize, shape = RoundedCornerShape(TileRadius))
                 if (onPlay != null) {
                     HoverReveal(revealed = hovered, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
                         HomePlayButton(size = 40.dp, description = S.desktop.homePlayTitleDesc(title), onClick = onPlay)

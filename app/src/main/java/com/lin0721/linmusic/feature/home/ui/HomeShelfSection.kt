@@ -70,7 +70,7 @@ private const val VISIBLE_CARDS_EXPANDED_LANDSCAPE = 6.3f
 // 封面解码尺寸固定，与链接请求的 400y400 对齐，不随卡片宽度变化
 private const val SHELF_COVER_DECODE_SIZE_PX = 400
 
-private val MinCardWidth = 96.dp
+internal val MinCardWidth = 96.dp
 
 internal val HomeCardGap = 12.dp
 internal val HomeEdgePadding = 20.dp
@@ -162,7 +162,7 @@ private fun HomeSectionCard.typeLabel(h: HomeStrings): String = when (kind) {
 }
 
 @Composable
-private fun HomeShelfCard(
+internal fun HomeShelfCard(
     card: HomeSectionCard,
     rank: Int?,
     modifier: Modifier = Modifier,

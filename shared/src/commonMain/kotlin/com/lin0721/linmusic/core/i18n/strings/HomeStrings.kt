@@ -66,6 +66,10 @@ interface HomeStrings {
     val shelfNewAlbums: String
     val shelfKugouToplists: String
     val sourceKugouDiscover: String
+    // Melody 首页 Spotify 风格分区
+    val melodyTopPlaylistsTitle: String
+    val melodyPickedTitle: String
+    val melodyAllPlaylistsTitle: String
     val toastDailyNoSongs: String
     val toastDiscoverNoSongs: String
     val toastAddedToPlayNext: String

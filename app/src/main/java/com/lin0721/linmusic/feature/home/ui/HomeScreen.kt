@@ -32,6 +32,8 @@ import com.lin0721.linmusic.core.ui.theme.MelodiaColors
 import com.lin0721.linmusic.core.ui.theme.ScreenSlideDurationMs
 import com.lin0721.linmusic.core.ui.theme.uiTween
 import com.lin0721.linmusic.feature.home.domain.HomeCardTarget
+import com.lin0721.linmusic.feature.home.domain.HomeSection
+import com.lin0721.linmusic.feature.home.domain.HomeSectionCard
 import com.lin0721.linmusic.feature.music.ui.KugouFollowNewContent
 import com.lin0721.linmusic.feature.music.ui.KugouFollowNewViewModel
 import com.lin0721.linmusic.feature.music.ui.KugouMusicContent
@@ -366,6 +368,17 @@ fun HomeScreen(
                             },
                             onShelfCardPlayNext = { card ->
                                 viewModel.addCardToPlayNext(card)
+                            },
+                            onGridCardClick = { _, card ->
+                                navigateTarget(viewModel.openTargetOf(card))
+                            },
+                            onGridCardPlay = { section, card ->
+                                val (cards, title) = when (section) {
+                                    is HomeSection.PlaylistGrid -> section.cards to section.title
+                                    is HomeSection.SongGrid -> section.cards to section.title
+                                    else -> emptyList<HomeSectionCard>() to ""
+                                }
+                                viewModel.playCard(card, cards, title)
                             },
                             onPlaylistClick = onPlaylistClick,
                             onPersonalFmClick = {

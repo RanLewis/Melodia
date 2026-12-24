@@ -21,6 +21,9 @@ interface SongLikeRepository {
 
     fun syncLikedSongIds(ids: Set<Long>)
 
+    // Melody 平台红心列表：走自建后端 /api/melody/song/like 拉取并同步到内存状态
+    suspend fun loadMelodyLikedSongIds(): Result<Set<Long>> = Result.success(emptySet())
+
     fun syncKugouLikedTracks(): Flow<Result<Set<TrackId>>> = flowOf(Result.success(emptySet()))
 
     fun likeTrack(

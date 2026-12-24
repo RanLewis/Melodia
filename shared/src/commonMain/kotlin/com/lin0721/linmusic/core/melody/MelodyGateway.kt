@@ -11,6 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -211,6 +213,19 @@ class MelodyGateway(
         ensureToken(force = true)
     }
 
+    /** 我喜欢的歌曲 id 列表（后端 /api/melody/song/like）。 */
+    suspend fun fetchLikedSongIds(): List<Long> =
+        post("/api/melody/song/like", "{}", ListSerializer(Long.serializer()))
+
+    /** 喜欢 / 取消喜欢（后端 /api/melody/song/radio/like）。 */
+    suspend fun setSongLike(trackId: Long, like: Boolean) {
+        val body = json.encodeToString(
+            MelodyLikeRequest.serializer(),
+            MelodyLikeRequest(trackId = trackId, like = like)
+        )
+        postAck("/api/melody/song/radio/like", body)
+    }
+
     private suspend fun buildUrl(path: String, params: Map<String, Any?>): String {
         val base = effectiveBaseUrl()
         if (params.isEmpty()) return base + path
@@ -278,6 +293,12 @@ data class MelodyLoginData(
 data class MelodyPlayReportRequest(
     val songId: Long,
     val platform: String = MelodyGateway.CLIENT_DEFAULT
+)
+
+@Serializable
+data class MelodyLikeRequest(
+    val trackId: Long,
+    val like: Boolean
 )
 
 @Serializable

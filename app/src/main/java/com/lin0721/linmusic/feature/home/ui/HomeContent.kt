@@ -54,6 +54,8 @@ fun HomeContent(
     onShelfCardClick: (HomeSection.Shelf, HomeSectionCard) -> Unit,
     onShelfCardPlay: (HomeSection.Shelf, HomeSectionCard) -> Unit,
     onShelfCardPlayNext: (HomeSectionCard) -> Unit,
+    onGridCardClick: (HomeSection, HomeSectionCard) -> Unit = { _, _ -> },
+    onGridCardPlay: (HomeSection, HomeSectionCard) -> Unit = { _, _ -> },
     onPlaylistClick: (Long, Boolean) -> Unit,
     onPersonalFmClick: () -> Unit,
     onRoamingClick: () -> Unit,
@@ -127,6 +129,31 @@ fun HomeContent(
                                                 items = section.items,
                                                 isPersonalFm = isPersonalFm,
                                                 onClick = onQuickCardClick,
+                                                title = section.title,
+                                                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                                            )
+                                        }
+
+                                        is HomeSection.PlaylistGrid -> {
+                                            HomeCardGridSection(
+                                                title = section.title,
+                                                cards = section.cards,
+                                                gridKey = section.blockCode,
+                                                onCardClick = { card -> onGridCardClick(section, card) },
+                                                onCardPlay = { card -> onGridCardPlay(section, card) },
+                                                onCardPlayNext = onShelfCardPlayNext,
+                                                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                                            )
+                                        }
+
+                                        is HomeSection.SongGrid -> {
+                                            HomeCardGridSection(
+                                                title = section.title,
+                                                cards = section.cards,
+                                                gridKey = section.blockCode,
+                                                onCardClick = { card -> onGridCardPlay(section, card) },
+                                                onCardPlay = { card -> onGridCardPlay(section, card) },
+                                                onCardPlayNext = onShelfCardPlayNext,
                                                 modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                                             )
                                         }

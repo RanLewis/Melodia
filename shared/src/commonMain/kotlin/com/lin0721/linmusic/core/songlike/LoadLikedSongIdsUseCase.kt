@@ -1,6 +1,7 @@
 package com.lin0721.linmusic.core.songlike
 
 import com.lin0721.linmusic.core.auth.UserPreferences
+import com.lin0721.linmusic.core.source.MusicPlatform
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -12,6 +13,10 @@ class LoadLikedSongIdsUseCase(
 
     // 未登录或请求失败时返回 null，调用方保持原有状态不变
     suspend operator fun invoke(): Set<Long>? {
+        val platform = userPreferences.currentPlatform.first()
+        if (platform == MusicPlatform.MELODY) {
+            return songLikeRepository.loadMelodyLikedSongIds().getOrNull()?.toSet()
+        }
         val profile = userPreferences.userProfile.first() ?: return null
         return songLikeRepository.getLikedSongIds(profile.uid)
             .firstOrNull()

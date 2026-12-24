@@ -331,6 +331,27 @@ class MelodyUserPlaylistRepository(
         }
     }
 
+    /** 我喜欢的歌曲 id 列表（首页「Picked for you」随机抽样用）。 */
+    suspend fun likedSongIds(): Result<List<Long>> = runCatching {
+        gateway.fetchLikedSongIds()
+    }
+
+    /** 按 id 批量取曲目详情，返回顺序与入参一致（缺失的 id 自动跳过）。 */
+    suspend fun songsByIds(ids: List<Long>): Result<List<UnifiedTrack>> = runCatching {
+        if (ids.isEmpty()) return@runCatching emptyList()
+        val body = Json { encodeDefaults = true }.encodeToString(
+            MelodyBatchIds.serializer(),
+            MelodyBatchIds(ids)
+        )
+        val fetched = gateway.post(
+            "/api/melody/song/batch/detail",
+            body,
+            kotlinx.serialization.builtins.ListSerializer(MelodySongDto.serializer())
+        )
+        val byId = fetched.associateBy { it.id }
+        ids.mapNotNull { byId[it]?.toUnifiedTrack() }
+    }
+
     override fun getUserPlaylists(accountId: AccountId, limit: Int): Flow<Result<List<UnifiedUserPlaylist>>> = flow {
         runCatching {
             gateway.get(
@@ -348,7 +369,7 @@ class MelodyUserPlaylistRepository(
                     trackCount = dto.trackCount,
                     ownerId = accountId,
                     creator = dto.creator?.takeIf { it.isNotBlank() }?.let { UnifiedCreator(nickname = it) },
-                    isLikedPlaylist = false
+                    isLikedPlaylist = isMelodyLikedPlaylist(dto.id.toString(), dto.name)
                 )
             }
             emit(Result.success(items))

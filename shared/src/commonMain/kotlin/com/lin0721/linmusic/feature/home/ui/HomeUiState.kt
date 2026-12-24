@@ -45,5 +45,7 @@ data class HomeFeedData(
     val kugouToplists: List<UnifiedRank> = emptyList(),
     val kugouRecentPlaylists: List<com.lin0721.linmusic.core.player.LocalRecentPlaylist> = emptyList(),
     val kugouPlaylistPage: Int = 1,
-    val melodyPlaylists: List<UnifiedPlaylist> = emptyList()
+    val melodyPlaylists: List<UnifiedPlaylist> = emptyList(),
+    // Melody 首页「为你推荐」：从喜欢歌曲 id 随机抽取后补全的曲目
+    val melodyPickedTracks: List<UnifiedTrack> = emptyList()
 )
