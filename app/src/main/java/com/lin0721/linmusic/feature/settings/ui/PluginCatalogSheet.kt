@@ -102,7 +102,7 @@ internal fun PluginCatalogSheet(controller: PluginSettingsController, onDismiss:
             if (editingUrl) {
                 PlaceholderTextField(
                     value = urlText,
-                    onValueChange = { urlText = it.filterNot(Char::isWhitespace) },
+                    onValueChange = { urlText = it },
                     placeholder = p.catalogUrlLabel,
                     borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
                     modifier = Modifier.padding(top = 12.dp)
@@ -110,7 +110,7 @@ internal fun PluginCatalogSheet(controller: PluginSettingsController, onDismiss:
                 Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MelodiaOutlinedButton(onClick = {
                         editingUrl = false
-                        controller.setCatalogUrl(urlText)
+                        controller.setCatalogUrl(urlText.filterNot(Char::isWhitespace))
                     }) { Text(common.save, color = MelodiaColors.TextPrimary) }
                     MelodiaOutlinedButton(onClick = {
                         editingUrl = false

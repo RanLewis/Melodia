@@ -1,5 +1,6 @@
 package com.lin0721.linmusic.core.apiintercept
 
+import com.lin0721.linmusic.core.preferences.DraftTextState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,27 +22,38 @@ class ApiCaptureSettings(
     )
 
     val enabled = preferences.enabled.asUi(false)
-    val script = preferences.script.asUi("")
-    val backendUrl = preferences.backendUrl.asUi(ApiCapturePreferences.DEFAULT_BACKEND_URL)
-    val backendPassword = preferences.backendPassword.asUi("")
     val endpointRules = preferences.endpointRules.asUi(emptyMap<String, EndpointRule>())
     val seenPaths = dispatcher.seenPaths.asUi(emptySet<String>())
     val status = dispatcher.status.asUi("未启用")
+
+    // 文本输入走草稿缓冲：立即回显、防抖落盘，避免 DataStore 异步回流覆盖正在输入的内容
+    private val scriptDraft = DraftTextState(scope, preferences.script, { preferences.setScript(it) })
+    private val backendUrlDraft = DraftTextState(
+        scope,
+        preferences.backendUrl,
+        { preferences.setBackendUrl(it) },
+        ApiCapturePreferences.DEFAULT_BACKEND_URL
+    )
+    private val backendPasswordDraft = DraftTextState(scope, preferences.backendPassword, { preferences.setBackendPassword(it) })
+
+    val script: StateFlow<String> = scriptDraft.value
+    val backendUrl: StateFlow<String> = backendUrlDraft.value
+    val backendPassword: StateFlow<String> = backendPasswordDraft.value
 
     fun setEnabled(value: Boolean) {
         scope.launch { preferences.setEnabled(value) }
     }
 
     fun setScript(value: String) {
-        scope.launch { preferences.setScript(value) }
+        scriptDraft.set(value)
     }
 
     fun setBackendUrl(value: String) {
-        scope.launch { preferences.setBackendUrl(value) }
+        backendUrlDraft.set(value)
     }
 
     fun setBackendPassword(value: String) {
-        scope.launch { preferences.setBackendPassword(value) }
+        backendPasswordDraft.set(value)
     }
 
     fun setEndpointRule(path: String, rule: EndpointRule) {

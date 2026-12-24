@@ -13,6 +13,7 @@ import com.lin0721.linmusic.core.player.domain.LyricFilterConfig
 import com.lin0721.linmusic.core.player.domain.LyricFilterRules
 import com.lin0721.linmusic.core.preferences.FullPlayerCardLayout
 import com.lin0721.linmusic.core.preferences.FullPlayerCardSetting
+import com.lin0721.linmusic.core.preferences.DraftTextState
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayout
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayoutConfig
 import com.lin0721.linmusic.core.preferences.SettingsPreferences
@@ -46,6 +47,10 @@ class CommonSettingsViewModel(
         viewModelScope.launch { block() }
     }
 
+    // 文本输入走草稿缓冲，避免 DataStore 异步回流把正在输入的内容覆盖成旧值
+    private val unmServerUrlDraft = DraftTextState(viewModelScope, sourcePreferences.unmServerUrl, { sourcePreferences.saveUnmServerUrl(it) })
+    private val realIpDraft = DraftTextState(viewModelScope, settingsPreferences.realIpValue, { settingsPreferences.saveRealIpValue(it) })
+
     val wifiQuality = settingsPreferences.wifiQuality.asState("lossless")
     val downloadQuality = settingsPreferences.downloadQuality.asState("lossless")
     val askDownloadQuality = settingsPreferences.askDownloadQuality.asState(true)
@@ -78,7 +83,7 @@ class CommonSettingsViewModel(
     val communityPriority = sourcePreferences.communityPriority.asState(false)
     val pluginBeforeOfficial = sourcePreferences.pluginBeforeOfficial.asState(false)
     val unmRemoteFallbackEnabled = sourcePreferences.unmRemoteFallbackEnabled.asState(false)
-    val unmServerUrl = sourcePreferences.unmServerUrl.asState("")
+    val unmServerUrl = unmServerUrlDraft.value
     val unmAutoMatch = sourcePreferences.unmAutoMatch.asState(true)
 
     val streamCacheEnabled = settingsPreferences.streamCacheEnabled.asState(false)
@@ -100,7 +105,7 @@ class CommonSettingsViewModel(
     val clipboardLinkEnabled = settingsPreferences.clipboardLinkEnabled.asState(true)
     val lanLinkEnabled = settingsPreferences.lanLinkEnabled.asState(false)
     val useRealIp = settingsPreferences.useRealIp.asState(false)
-    val realIpValue = settingsPreferences.realIpValue.asState("")
+    val realIpValue = realIpDraft.value
     val lanLinkPlaybackMode = settingsPreferences.lanLinkPlaybackMode.asState(LanLinkPlaybackMode.SINGLE_DEVICE)
     val kugouPlatformEnabled = settingsPreferences.kugouPlatformEnabled.asState(true)
     val kugouClientMode = settingsPreferences.kugouClientMode.asState(KugouClientMode.LITE)
@@ -178,9 +183,12 @@ class CommonSettingsViewModel(
 
     fun updateUnmRemoteFallbackEnabled(enabled: Boolean) = launchSave { sourcePreferences.saveUnmRemoteFallbackEnabled(enabled) }
 
-    fun updateUnmServerUrl(url: String) = launchSave { sourcePreferences.saveUnmServerUrl(url) }
+    fun updateUnmServerUrl(url: String) = unmServerUrlDraft.set(url)
 
-    fun resetUnmServerUrl() = launchSave { sourcePreferences.resetUnmServerUrl() }
+    fun resetUnmServerUrl() {
+        unmServerUrlDraft.reset()
+        launchSave { sourcePreferences.resetUnmServerUrl() }
+    }
 
     fun updateUnmAutoMatch(enabled: Boolean) = launchSave { sourcePreferences.saveUnmAutoMatch(enabled) }
 
@@ -221,7 +229,7 @@ class CommonSettingsViewModel(
 
     fun updateUseRealIp(enabled: Boolean) = launchSave { settingsPreferences.saveUseRealIp(enabled) }
 
-    fun updateRealIpValue(ip: String) = launchSave { settingsPreferences.saveRealIpValue(ip) }
+    fun updateRealIpValue(ip: String) = realIpDraft.set(ip)
 
     fun updateLanLinkPlaybackMode(mode: LanLinkPlaybackMode) = launchSave {
         settingsPreferences.saveLanLinkPlaybackMode(mode)

@@ -483,8 +483,8 @@ private fun ServerUrlEditDialog(
                 PlaceholderTextField(
                     value = textValue,
                     onValueChange = {
-                        // 复制来的地址常带换行，单行输入框只显示首行会像是空的
-                        textValue = it.filterNot(Char::isWhitespace)
+                        // 不在输入时过滤：过滤会打断输入法组合输入导致字符顺序错乱，保存/使用时再去掉空白
+                        textValue = it
                         testResult = null
                     },
                     placeholder = qs.serverUrlPlaceholder,
@@ -502,7 +502,7 @@ private fun ServerUrlEditDialog(
                         onClick = {
                             scope.launch {
                                 isTesting = true
-                                testResult = UnmApiClient().testConnection(textValue.trim())
+                                testResult = UnmApiClient().testConnection(textValue.filterNot(Char::isWhitespace))
                                 isTesting = false
                             }
                         },
@@ -529,7 +529,7 @@ private fun ServerUrlEditDialog(
         },
         confirmButton = {
             MelodiaTextButton(
-                onClick = { onSave(textValue.trim()) },
+                onClick = { onSave(textValue.filterNot(Char::isWhitespace)) },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(common.save, fontWeight = FontWeight.Bold)

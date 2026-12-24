@@ -2148,7 +2148,7 @@ private fun DesktopServerUrlInput(
                 }, danger = true)
                 DialogButton(S.common.cancel, { showDialog = false })
                 DialogButton(S.common.save, {
-                    onSave(text.trim())
+                    onSave(text.filterNot(Char::isWhitespace))
                     showDialog = false
                 }, primary = true)
             }
@@ -2159,8 +2159,8 @@ private fun DesktopServerUrlInput(
                 fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            // 复制来的地址常带换行，单行输入框只显示首行会像是空的
-            DialogTextField(value = text, onValueChange = { text = it.filterNot(Char::isWhitespace) }, placeholder = S.desktop.unmDialogPlaceholder)
+            // 不在输入时过滤：过滤会打断输入法组合输入导致字符顺序错乱，保存时再去掉空白
+            DialogTextField(value = text, onValueChange = { text = it }, placeholder = S.desktop.unmDialogPlaceholder)
         }
     }
 }
@@ -2172,7 +2172,7 @@ private fun DesktopRealIpInput(
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var text by remember(currentIp, showDialog) { mutableStateOf(currentIp) }
-    val trimmed = text.trim()
+    val trimmed = text.filterNot(Char::isWhitespace)
     val valid = trimmed.isEmpty() || RealIpProvider.isValidIpv4(trimmed)
 
     SettingsActionButton(S.desktop.realIpConfigButton, onClick = { showDialog = true })
@@ -2200,7 +2200,7 @@ private fun DesktopRealIpInput(
                 fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            DialogTextField(value = text, onValueChange = { text = it.filterNot(Char::isWhitespace) }, placeholder = S.desktop.realIpDialogPlaceholder)
+            DialogTextField(value = text, onValueChange = { text = it }, placeholder = S.desktop.realIpDialogPlaceholder)
         }
     }
 }

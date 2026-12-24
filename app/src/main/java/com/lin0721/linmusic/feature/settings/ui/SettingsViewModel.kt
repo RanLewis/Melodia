@@ -11,6 +11,7 @@ import com.lin0721.linmusic.core.player.domain.LyricFilterRules
 import com.lin0721.linmusic.core.player.floatinglyric.FloatingLyricStyle
 import com.lin0721.linmusic.core.preferences.BottomBarItemSetting
 import com.lin0721.linmusic.core.preferences.BottomBarLayout
+import com.lin0721.linmusic.core.preferences.DraftTextState
 import com.lin0721.linmusic.core.preferences.NotificationButtonLayout
 import com.lin0721.linmusic.core.preferences.NotificationButtonSetting
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayout
@@ -104,6 +105,10 @@ class SettingsViewModel(
     val fontSettings = settingsPreferences.fontSettings.asState(FontSettings())
     fun setRoleFont(role: FontRole, fontId: String) = launchSave { settingsPreferences.setRoleFont(role, fontId) }
     val searchDefaultKeywordEnabled = settingsPreferences.searchDefaultKeywordEnabled.asState(true)
+
+    // 文本输入走草稿缓冲，避免 DataStore 异步回流把正在输入的内容覆盖成旧值
+    private val unmServerUrlDraft = DraftTextState(viewModelScope, sourcePreferences.unmServerUrl, { sourcePreferences.saveUnmServerUrl(it) })
+    private val realIpDraft = DraftTextState(viewModelScope, settingsPreferences.realIpValue, { settingsPreferences.saveRealIpValue(it) })
     val hotSearchEnabled = settingsPreferences.hotSearchEnabled.asState(true)
     val playlistTagsEnabled = settingsPreferences.playlistTagsEnabled.asState(true)
     val searchSuggestionEnabled = settingsPreferences.searchSuggestionEnabled.asState(true)
@@ -115,7 +120,7 @@ class SettingsViewModel(
     val fallbackEnabled = sourcePreferences.fallbackEnabled.asState(false)
     val communityPriority = sourcePreferences.communityPriority.asState(false)
     val pluginBeforeOfficial = sourcePreferences.pluginBeforeOfficial.asState(false)
-    val unmServerUrl = sourcePreferences.unmServerUrl.asState("")
+    val unmServerUrl = unmServerUrlDraft.value
     val unmRemoteFallbackEnabled = sourcePreferences.unmRemoteFallbackEnabled.asState(false)
     val unmAutoMatch = sourcePreferences.unmAutoMatch.asState(true)
 
@@ -140,7 +145,7 @@ class SettingsViewModel(
 
     val useRealIp = settingsPreferences.useRealIp.asState(false)
 
-    val realIpValue = settingsPreferences.realIpValue.asState("")
+    val realIpValue = realIpDraft.value
 
     val defaultPlaylistPrivate = settingsPreferences.defaultPlaylistPrivate.asState(false)
 
@@ -376,9 +381,12 @@ class SettingsViewModel(
 
     fun updateFallbackEnabled(enabled: Boolean) = launchSave { sourcePreferences.saveFallbackEnabled(enabled) }
 
-    fun updateUnmServerUrl(url: String) = launchSave { sourcePreferences.saveUnmServerUrl(url) }
+    fun updateUnmServerUrl(url: String) = unmServerUrlDraft.set(url)
 
-    fun resetUnmServerUrl() = launchSave { sourcePreferences.resetUnmServerUrl() }
+    fun resetUnmServerUrl() {
+        unmServerUrlDraft.reset()
+        launchSave { sourcePreferences.resetUnmServerUrl() }
+    }
 
     fun updateUnmRemoteFallbackEnabled(enabled: Boolean) = launchSave { sourcePreferences.saveUnmRemoteFallbackEnabled(enabled) }
 
@@ -458,7 +466,7 @@ class SettingsViewModel(
 
     fun updateUseRealIp(enabled: Boolean) = launchSave { settingsPreferences.saveUseRealIp(enabled) }
 
-    fun updateRealIpValue(ip: String) = launchSave { settingsPreferences.saveRealIpValue(ip) }
+    fun updateRealIpValue(ip: String) = realIpDraft.set(ip)
 
     fun updateDefaultPlaylistPrivate(private: Boolean) = launchSave { settingsPreferences.saveDefaultPlaylistPrivate(private) }
 
