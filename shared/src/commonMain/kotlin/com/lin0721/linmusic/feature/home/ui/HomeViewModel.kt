@@ -79,6 +79,7 @@ import com.lin0721.linmusic.core.librarystore.RecentStoreKey
 import com.lin0721.linmusic.core.librarystore.mergeOrderedIfEqual
 import com.lin0721.linmusic.core.platform.PlaylistId
 import com.lin0721.linmusic.core.platform.UnifiedAlbum
+import com.lin0721.linmusic.core.platform.UnifiedPlaylist
 import com.lin0721.linmusic.core.platform.UnifiedTrack
 import com.lin0721.linmusic.core.platform.repository.PlatformAlbumRouter
 import com.lin0721.linmusic.core.platform.repository.PlatformDiscoverRouter
