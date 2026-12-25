@@ -181,27 +181,28 @@ class TrackBatchActionsDelegate(
         if (tracks.isEmpty()) return false
         val s = AppI18n.current.playlist
         val router = platformPlaylistRouter
-        if (targetPlatform == MusicPlatform.KUGOU && router != null) {
-            val created = router.createPlaylist(MusicPlatform.KUGOU, name, isPrivate = privacy != 0).first().getOrElse {
+        if ((targetPlatform == MusicPlatform.KUGOU || targetPlatform == MusicPlatform.MELODY) && router != null) {
+            val created = router.createPlaylist(targetPlatform, name, isPrivate = privacy != 0).first().getOrElse {
                 onToast(it.toUserMessage(resourceProvider))
                 return false
             }
             val addRes = router.addTracksToPlaylist(created.id, tracks.map { it.resolveUnified(externals, unifiedTracks) }).first()
-            val kugouAcc = userPreferences.activeAccountOf(MusicPlatform.KUGOU).first()
-            if (kugouAcc != null && libraryListStore != null) {
+            val account = userPreferences.activeAccountOf(targetPlatform).first()
+            if (account != null && libraryListStore != null) {
                 libraryListStore.onPlaylistCreated(
-                    kugouAcc.accountId,
+                    account.accountId,
                     UnifiedUserPlaylist(
                         id = created.id,
                         name = created.name,
                         coverUrl = created.coverUrl,
                         playCount = created.playCount,
                         trackCount = if (addRes.isSuccess) maxOf(created.trackCount, tracks.size) else created.trackCount,
-                        ownerId = kugouAcc.accountId,
+                        ownerId = account.accountId,
                         isPrivate = privacy != 0
                     )
                 )
             }
+            playlistContentStore?.markPlaylistDirty(created.id)
             playlistMutationBus?.emit(PlaylistMutationEvent.Created(0L, entityId = created.id))
             return addRes.fold(
                 onSuccess = {

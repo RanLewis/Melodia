@@ -16,6 +16,7 @@ import com.lin0721.linmusic.core.kugou.KugouArtistService
 import com.lin0721.linmusic.core.kugou.KugouTrackLinkResolver
 import com.lin0721.linmusic.core.kugou.KugouTrackLinks
 import com.lin0721.linmusic.core.librarystore.LibraryListStore
+import com.lin0721.linmusic.core.melody.MelodyArtistAlbumDto
 import com.lin0721.linmusic.core.melody.MelodyBatchSongIdsRequest
 import com.lin0721.linmusic.core.melody.MelodyGateway
 import com.lin0721.linmusic.core.melody.MelodySongDto
@@ -831,6 +832,14 @@ class PlayerViewModel(
                         val isLocalOnly = songId <= 0L && !isExternalTrack
                         // 回忆卡与播放统计共用的统一曲库 id：Melody 平台曲目队列 songId 为负数占位
                         val statSongId = currentItem?.melodyStatSongId() ?: songId.takeIf { it > 0L }
+                        // Melody 曲目的后端原始 id 来自网易云曲库，可直接用于网易云百科/艺人/相似卡片；
+                        // 队列 songId 只是负数占位，不能拿它请求网易接口
+                        val melodyRawSongId = if (isMelodyTrack) {
+                            (currentItem?.effectiveTrackId?.takeIf { it.platform == MusicPlatform.MELODY }?.rawId
+                                ?: external?.id?.takeIf { external.platform == MusicPlatform.MELODY })
+                                ?.toLongOrNull()?.takeIf { it > 0L }
+                        } else null
+                        val neteaseCardSongId = songId.takeIf { it > 0L } ?: melodyRawSongId
                         val queueAlbumName = currentItem?.albumName?.trim()?.takeIf { it.isNotEmpty() }
                             ?: currentItem?.kugouMeta?.albumName?.trim()?.takeIf { it.isNotEmpty() }
                             ?: external?.albumName?.trim()?.takeIf { it.isNotEmpty() }
@@ -863,10 +872,13 @@ class PlayerViewModel(
                         coroutineScope {
                             if (isMelodyTrack) launch { loadMelodyTrackLinks(currentItem, external) }
                             launch { loadLyrics(songId) }
-                            // 负数占位 id 请求网易接口必然失败，歌词由 LyricsResolver 另行处理
+                            // 负数占位 id 请求网易接口必然失败，歌词由 LyricsResolver 另行处理；
+                            // Melody 曲目用后端原始正数 id 拉歌曲百科、关于艺人、相似艺人等网易云卡片
+                            if (neteaseCardSongId != null) {
+                                launch { loadSongDetail(neteaseCardSongId, keepExistingArtists = isMelodyTrack) }
+                                launch { loadChorus(neteaseCardSongId) }
+                            }
                             if (songId > 0L) {
-                                launch { loadSongDetail(songId) }
-                                launch { loadChorus(songId) }
                                 launch { commentsController.load("R_SO_4_$songId") }
                             } else if (kugouEnabled && platformCommentRouter != null) {
                                 launch {
@@ -883,7 +895,9 @@ class PlayerViewModel(
                                 launch { commentsController.load(qqSongThreadId(qqSongIdResolver.resolve(external) ?: 0L)) }
                             }
                             if (kugouEnabled) launch { loadKugouTrackSidebar(currentItem) }
-                            if (statSongId != null) launch { loadSongWiki(songId, statSongId) }
+                            if (neteaseCardSongId != null || statSongId != null) {
+                                launch { loadSongWiki(neteaseCardSongId ?: -1L, statSongId) }
+                            }
                         }
                     }
                 }
@@ -1038,42 +1052,41 @@ class PlayerViewModel(
         return playerRepository.getSongDetail(songId).firstOrNull()?.getOrNull()
     }
 
-    private suspend fun loadSongDetail(songId: Long) {
+    // keepExistingArtists：Melody 曲目已由 loadMelodyTrackLinks 填好艺人卡片，不覆盖以免丢失跳转实体 ID
+    private suspend fun loadSongDetail(songId: Long, keepExistingArtists: Boolean = false) {
         playerRepository.getSongDetail(songId).collect { result ->
             result.onSuccess { track ->
+                val validArtists = track.ar.filter { it.id > 0 }
+                val initialItems = validArtists.map { ar ->
+                    ArtistCardItem(
+                        artistId = ar.id,
+                        artistName = ar.name,
+                        isLoading = true
+                    )
+                }
                 _songDetailState.update { state ->
                     state.copy(
                         songDetail = track,
+                        artists = if (keepExistingArtists && state.artists.isNotEmpty()) state.artists else initialItems,
+                        selectedArtistIndex = 0,
                         albumName = resolveEffectiveAlbumName(
                             songDetail = track,
                             kugouLinks = state.kugouLinks,
-                            songWiki = state.songWiki
+                            songWiki = state.songWiki,
+                            melodyLinks = state.melodyLinks
                         )
                     )
                 }
-                val validArtists = track.ar.filter { it.id > 0 }
                 if (validArtists.isNotEmpty()) {
-                    val initialItems = validArtists.map { ar ->
-                        ArtistCardItem(
-                            artistId = ar.id,
-                            artistName = ar.name,
-                            isLoading = true
-                        )
-                    }
-                    _songDetailState.update {
-                        it.copy(
-                            artists = initialItems,
-                            selectedArtistIndex = 0
-                        )
-                    }
                     coroutineScope {
-                        // 并发异步加载全部艺人的卡片详情与关注状态
+                        // 并发异步加载全部艺人的卡片详情与关注状态（网易云）
                         validArtists.forEach { ar ->
                             launch { loadSingleArtistCard(ar.id) }
                         }
-                        // 优先加载首位聚焦艺人的更多专辑与类似推荐
+                        // 优先加载首位聚焦艺人的更多专辑与相似艺人：
+                        // Melody 曲目的艺人专辑读自建后端，其余卡片均走网易云
                         val firstId = validArtists.first().id
-                        launch { loadArtistAlbums(firstId) }
+                        launch { loadArtistAlbums(firstId, useMelodyBackend = keepExistingArtists) }
                         launch { loadSimilarArtists(firstId) }
                     }
                 } else {
@@ -1304,13 +1317,38 @@ class PlayerViewModel(
         }
     }
 
-    private suspend fun loadArtistAlbums(artistId: Long) {
+    private suspend fun loadArtistAlbums(artistId: Long, useMelodyBackend: Boolean = false) {
         _songDetailState.update { it.copy(isArtistAlbumsLoading = true) }
-        artistRepository.getArtistAlbums(artistId).collect { result ->
-            result.onSuccess { page ->
-                _songDetailState.update { it.copy(artistAlbums = page.albums) }
+        val gateway = melodyGateway
+        if (useMelodyBackend && gateway != null && artistId > 0L) {
+            // 艺人专辑走自建后端 /api/melody/album/artist/{artistId}
+            runCatching {
+                gateway.get(
+                    "/api/melody/album/artist/$artistId",
+                    mapOf("limit" to 10, "offset" to 0),
+                    MelodyArtistAlbumDto.serializer()
+                )
+            }.onSuccess { dto ->
+                val albums = dto.hotAlbums.map { album ->
+                    ArtistAlbum(
+                        id = album.id,
+                        name = album.name,
+                        picUrl = album.picUrl.orEmpty(),
+                        publishTime = album.publishTime,
+                        size = 0
+                    )
+                }
+                _songDetailState.update { it.copy(artistAlbums = albums) }
             }.onFailure {
                 _songDetailState.update { it.copy(artistAlbums = emptyList()) }
+            }
+        } else {
+            artistRepository.getArtistAlbums(artistId).collect { result ->
+                result.onSuccess { page ->
+                    _songDetailState.update { it.copy(artistAlbums = page.albums) }
+                }.onFailure {
+                    _songDetailState.update { it.copy(artistAlbums = emptyList()) }
+                }
             }
         }
         _songDetailState.update { it.copy(isArtistAlbumsLoading = false) }
@@ -1390,7 +1428,9 @@ class PlayerViewModel(
         if (index < 0 || index >= state.artists.size || index == state.selectedArtistIndex) return
         _songDetailState.update { it.copy(selectedArtistIndex = index) }
         val targetArtist = state.artists[index]
-        val isKugou = state.isKugou || playerManager.currentQueueItem.value?.effectivePlatform == MusicPlatform.KUGOU
+        val currentQueuePlatform = playerManager.currentQueueItem.value?.effectivePlatform
+        val isKugou = state.isKugou || currentQueuePlatform == MusicPlatform.KUGOU
+        val isMelody = state.melodyLinks != null || currentQueuePlatform == MusicPlatform.MELODY
         artistRelatedJob?.cancel()
         artistRelatedJob = viewModelScope.launch {
             if (isKugou) {
@@ -1412,7 +1452,7 @@ class PlayerViewModel(
                     }
                 }
             } else {
-                launch { loadArtistAlbums(targetArtist.artistId) }
+                launch { loadArtistAlbums(targetArtist.artistId, useMelodyBackend = isMelody) }
                 launch { loadSimilarArtists(targetArtist.artistId) }
             }
         }

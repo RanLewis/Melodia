@@ -245,12 +245,7 @@ internal fun LibraryCreateButton(
     var localDialogOpen by remember { mutableStateOf(false) }
     var anchorWidth by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    val availablePlatforms = remember(isLoggedIn, navigator.isKugouEnabled, navigator.isKugouLoggedIn) {
-        buildList {
-            if (isLoggedIn) add(MusicPlatform.NETEASE)
-            if (navigator.isKugouEnabled && navigator.isKugouLoggedIn) add(MusicPlatform.KUGOU)
-        }
-    }
+    val availablePlatforms by viewModel.availableCreatePlatforms.collectAsState()
     val onTriggerClick = {
         if (localViewModel != null) {
             localDialogOpen = true
@@ -389,7 +384,11 @@ internal fun CreatePlaylistDialog(
             ) {
                 availablePlatforms.forEach { platform ->
                     val selected = platform == selectedPlatform
-                    val label = if (platform == MusicPlatform.KUGOU) S.desktop.accountKugouGroup else S.desktop.accountNeteaseGroup
+                    val label = when (platform) {
+                        MusicPlatform.MELODY -> S.common.platformMelodyFull
+                        MusicPlatform.KUGOU -> S.desktop.accountKugouGroup
+                        else -> S.desktop.accountNeteaseGroup
+                    }
                     Box(
                         Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp))
                             .background(if (selected) DesktopColors.SurfaceLight else Color.Transparent)

@@ -20,6 +20,7 @@ internal fun desktopNavigator(
     defaultPlaylistPrivate: Boolean,
     isKugouLoggedIn: Boolean = false,
     isKugouEnabled: Boolean = false,
+    isMelodyLoggedIn: Boolean = false,
     browsePlatform: MusicPlatform = MusicPlatform.NETEASE
 ): DesktopNavigator = remember(
     state,
@@ -29,6 +30,7 @@ internal fun desktopNavigator(
     defaultPlaylistPrivate,
     isKugouLoggedIn,
     isKugouEnabled,
+    isMelodyLoggedIn,
     browsePlatform
 ) {
     val downloadAt: (Track, String) -> Unit = { track, level ->
@@ -42,6 +44,7 @@ internal fun desktopNavigator(
         isLoggedIn = isLoggedIn,
         isKugouLoggedIn = isKugouLoggedIn,
         isKugouEnabled = isKugouEnabled,
+        isMelodyLoggedIn = isMelodyLoggedIn,
         browsePlatform = browsePlatform,
         openArtist = { id, name -> state.navigate(DesktopRoute.Artist(id, name)) },
         openArtistEntity = state::openArtistEntity,

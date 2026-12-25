@@ -155,6 +155,7 @@ fun WindowScope.MelodiaDesktopApp(
     val userProfile by deps.homeViewModel.userProfile.collectAsState()
     val kugouAccount by deps.userPreferences.activeAccountOf(MusicPlatform.KUGOU).collectAsState(initial = null)
     val isKugouEnabled by deps.settingsPreferences.kugouPlatformEnabled.collectAsState(initial = true)
+    val melodyAccount by deps.userPreferences.activeAccountOf(MusicPlatform.MELODY).collectAsState(initial = null)
     val browsePlatform by deps.homeViewModel.browsePlatform.collectAsState()
     val downloadLevel by deps.settingsPreferences.wifiQuality.collectAsState(initial = "standard")
     val defaultPlaylistPrivate by deps.settingsPreferences.defaultPlaylistPrivate.collectAsState(initial = false)
@@ -266,6 +267,7 @@ fun WindowScope.MelodiaDesktopApp(
         defaultPlaylistPrivate = defaultPlaylistPrivate,
         isKugouLoggedIn = kugouAccount != null,
         isKugouEnabled = isKugouEnabled,
+        isMelodyLoggedIn = melodyAccount != null,
         browsePlatform = browsePlatform
     )
     val frameHost = session.frameHost

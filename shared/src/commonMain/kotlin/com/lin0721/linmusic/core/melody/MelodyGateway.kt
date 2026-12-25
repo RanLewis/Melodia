@@ -226,6 +226,26 @@ class MelodyGateway(
         postAck("/api/melody/song/radio/like", body)
     }
 
+    /**
+     * 新建 Melody 歌单（后端 /api/melody/playlist/batch/add 为 meta upsert，没有专用创建路由）。
+     * 本地生成不与线上冲突的正整数 id（Date.now()*1000 + 3 位随机数，远小于 2^53），
+     * 必须带 createTime（schema NOT NULL），仅写 id/name/createTime 避免覆盖已有字段。
+     */
+    suspend fun createPlaylist(name: String): Long {
+        val cleanName = name.trim()
+        require(cleanName.isNotEmpty()) { "歌单名不能为空" }
+        val now = System.currentTimeMillis()
+        val id = now * 1000L + kotlin.random.Random.nextLong(1000L)
+        val body = json.encodeToString(
+            MelodyPlaylistCreateRequest.serializer(),
+            MelodyPlaylistCreateRequest(
+                playlists = listOf(MelodyPlaylistCreateItem(id = id, name = cleanName, createTime = now))
+            )
+        )
+        postAck("/api/melody/playlist/batch/add", body)
+        return id
+    }
+
     private suspend fun buildUrl(path: String, params: Map<String, Any?>): String {
         val base = effectiveBaseUrl()
         if (params.isEmpty()) return base + path
@@ -299,6 +319,18 @@ data class MelodyPlayReportRequest(
 data class MelodyLikeRequest(
     val trackId: Long,
     val like: Boolean
+)
+
+@Serializable
+data class MelodyPlaylistCreateRequest(
+    val playlists: List<MelodyPlaylistCreateItem>
+)
+
+@Serializable
+data class MelodyPlaylistCreateItem(
+    val id: Long,
+    val name: String,
+    val createTime: Long
 )
 
 @Serializable

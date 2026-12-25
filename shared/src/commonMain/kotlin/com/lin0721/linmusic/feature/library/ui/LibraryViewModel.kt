@@ -198,6 +198,28 @@ class LibraryViewModel(
         initialValue = MusicPlatform.NETEASE
     )
 
+    /** 可新建歌单的平台，当前平台排在最前，避免用户在 Melody 端新建时落到网易云。 */
+    val availableCreatePlatforms: StateFlow<List<MusicPlatform>> = combine(
+        userProfile,
+        kugouAccount,
+        melodyAccount,
+        isMelodyEnabled,
+        isKugouEnabled,
+        currentPlatform
+    ) { profile, kugouAcc, melodyAcc, melodyEnabled, kugouEnabled, current ->
+        buildList {
+            if (melodyEnabled && melodyAcc != null) add(MusicPlatform.MELODY)
+            if (profile != null) add(MusicPlatform.NETEASE)
+            if (kugouEnabled && kugouAcc != null) add(MusicPlatform.KUGOU)
+        }.let { platforms ->
+            if (current in platforms) listOf(current) + platforms.filter { it != current } else platforms
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = listOf(MusicPlatform.NETEASE)
+    )
+
     val browsePlatform: StateFlow<MusicPlatform> = combine(
         userPreferences.currentPlatform,
         settingsPreferences?.kugouPlatformEnabled ?: flowOf(true),
@@ -1281,17 +1303,21 @@ class LibraryViewModel(
                 return@launch
             }
             router.createPlaylist(platform, name, isPrivate).first().onSuccess { playlist ->
-                val kugouAcc = kugouAccount.value ?: userPreferences.activeAccountOf(MusicPlatform.KUGOU).first()
-                if (kugouAcc != null) {
+                val account = when (platform) {
+                    MusicPlatform.KUGOU -> kugouAccount.value
+                    MusicPlatform.MELODY -> melodyAccount.value
+                    else -> null
+                } ?: userPreferences.activeAccountOf(platform).first()
+                if (account != null) {
                     listStore.onPlaylistCreated(
-                        kugouAcc.accountId,
+                        account.accountId,
                         UnifiedUserPlaylist(
                             id = playlist.id,
                             name = playlist.name,
                             coverUrl = playlist.coverUrl,
                             playCount = playlist.playCount,
                             trackCount = playlist.trackCount,
-                            ownerId = kugouAcc.accountId,
+                            ownerId = account.accountId,
                             isPrivate = isPrivate
                         )
                     )

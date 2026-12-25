@@ -105,7 +105,8 @@ fun LibraryScreen(
     val currentPlatform by viewModel.currentPlatform.collectAsStateWithLifecycle()
     val effectiveKugouLoggedIn = isKugouEnabled && kugouAccount != null
     val effectiveMelodyLoggedIn = isMelodyEnabled && melodyAccount != null
-    val canCreatePlaylist = userProfile != null || effectiveKugouLoggedIn
+    val effectiveMelodyLoggedIn = isMelodyEnabled && melodyAccount != null
+    val canCreatePlaylist = userProfile != null || effectiveKugouLoggedIn || effectiveMelodyLoggedIn
     val hasCloudAccount = canCreatePlaylist || effectiveMelodyLoggedIn
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
     val selectedPlaylistOwnerFilter by viewModel.selectedPlaylistOwnerFilter.collectAsStateWithLifecycle()
@@ -521,8 +522,12 @@ fun LibraryScreen(
         // 创建歌单对话框
         if (showCreateDialog) {
             val availablePlatforms = buildList {
+                if (effectiveMelodyLoggedIn) add(MusicPlatform.MELODY)
                 if (userProfile != null) add(MusicPlatform.NETEASE)
                 if (effectiveKugouLoggedIn) add(MusicPlatform.KUGOU)
+            }.let { platforms ->
+                // 当前平台优先，避免在 Melody 端新建歌单落到网易云
+                if (currentPlatform in platforms) listOf(currentPlatform) + platforms.filter { it != currentPlatform } else platforms
             }
             LibraryCreatePlaylistSheet(
                 onDismiss = { showCreateDialog = false },

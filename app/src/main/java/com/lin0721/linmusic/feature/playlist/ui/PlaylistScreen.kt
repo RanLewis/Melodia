@@ -150,11 +150,18 @@ fun PlaylistScreen(
     val kugouAccount by viewModel.kugouAccount.collectAsStateWithLifecycle()
     val isKugouEnabled by viewModel.isKugouEnabled.collectAsStateWithLifecycle()
     val activeKugou = kugouAccount?.takeIf { isKugouEnabled }
-    val hasCloudAccount = userProfile != null || activeKugou != null
-    val availableCreatePlatforms = remember(userProfile, activeKugou) {
+    val melodyAccount by viewModel.melodyAccount.collectAsStateWithLifecycle()
+    val isMelodyEnabled by viewModel.isMelodyEnabled.collectAsStateWithLifecycle()
+    val activeMelody = melodyAccount?.takeIf { isMelodyEnabled }
+    val hasCloudAccount = userProfile != null || activeKugou != null || activeMelody != null
+    val currentPlatform by viewModel.currentPlatform.collectAsStateWithLifecycle()
+    val availableCreatePlatforms = remember(userProfile, activeKugou, activeMelody, currentPlatform) {
         buildList {
+            if (activeMelody != null) add(com.lin0721.linmusic.core.source.MusicPlatform.MELODY)
             if (userProfile != null) add(com.lin0721.linmusic.core.source.MusicPlatform.NETEASE)
             if (activeKugou != null) add(com.lin0721.linmusic.core.source.MusicPlatform.KUGOU)
+        }.let { platforms ->
+            if (currentPlatform in platforms) listOf(currentPlatform) + platforms.filter { it != currentPlatform } else platforms
         }
     }
     val availableAddMusicSources by viewModel.availableAddMusicSources.collectAsStateWithLifecycle()

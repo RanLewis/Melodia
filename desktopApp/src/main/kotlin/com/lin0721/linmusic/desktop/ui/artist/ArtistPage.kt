@@ -201,12 +201,19 @@ private fun ArtistContent(
     val selection by viewModel.selection.collectAsState()
     val importState by viewModel.importState.collectAsState()
 
+    val melodyAccount by viewModel.melodyAccount.collectAsState()
+    val isMelodyEnabled by viewModel.isMelodyEnabled.collectAsState()
+    val currentPlatform by viewModel.currentPlatform.collectAsState()
     val isKugou = state.platform == MusicPlatform.KUGOU
     val activeKugou = kugouAccount?.takeIf { isKugouEnabled }
-    val availableCreatePlatforms = remember(profile, activeKugou) {
+    val activeMelody = melodyAccount?.takeIf { isMelodyEnabled }
+    val availableCreatePlatforms = remember(profile, activeKugou, activeMelody, currentPlatform) {
         buildList {
+            if (activeMelody != null) add(MusicPlatform.MELODY)
             if (profile != null) add(MusicPlatform.NETEASE)
             if (activeKugou != null) add(MusicPlatform.KUGOU)
+        }.let { platforms ->
+            if (currentPlatform in platforms) listOf(currentPlatform) + platforms.filter { it != currentPlatform } else platforms
         }
     }
     val pageKey = state.artistEntityId.ifBlank { state.artist.id.toString() }

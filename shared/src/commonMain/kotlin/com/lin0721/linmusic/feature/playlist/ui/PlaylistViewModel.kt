@@ -3,6 +3,7 @@ package com.lin0721.linmusic.feature.playlist.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lin0721.linmusic.core.auth.LoginSyncResult
+import com.lin0721.linmusic.core.auth.StoredAccount
 import com.lin0721.linmusic.core.auth.SyncProfileAfterLoginUseCase
 import com.lin0721.linmusic.core.auth.UserPreferences
 import com.lin0721.linmusic.core.auth.UserProfile
@@ -355,6 +356,18 @@ class PlaylistViewModel(
     )
 
     val isKugouEnabled: StateFlow<Boolean> = (settingsPreferences?.kugouPlatformEnabled ?: flowOf(true)).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
+    val melodyAccount: StateFlow<StoredAccount?> = userPreferences.activeAccountOf(MusicPlatform.MELODY).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
+
+    val isMelodyEnabled: StateFlow<Boolean> = (settingsPreferences?.melodyPlatformEnabled ?: flowOf(true)).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = true
@@ -2000,7 +2013,9 @@ class PlaylistViewModel(
     private suspend fun hasActiveBatchAccount(): Boolean {
         if (userPreferences.userProfile.first() != null) return true
         val enabled = settingsPreferences?.kugouPlatformEnabled?.first() ?: true
-        return enabled && userPreferences.activeAccountOf(MusicPlatform.KUGOU).first() != null
+        if (enabled && userPreferences.activeAccountOf(MusicPlatform.KUGOU).first() != null) return true
+        val melodyEnabled = settingsPreferences?.melodyPlatformEnabled?.first() ?: true
+        return melodyEnabled && userPreferences.activeAccountOf(MusicPlatform.MELODY).first() != null
     }
 
     fun batchPlayNext() = runBatch { tracks ->
@@ -2102,7 +2117,9 @@ class PlaylistViewModel(
             if (tracks.isEmpty()) return@ensureAllTracksLoaded
             val externals = externalTracks.value
             val unified = unifiedTracks.value
-            if (targetPlatform == MusicPlatform.KUGOU || tracks.any { unified[it.id]?.platform == MusicPlatform.KUGOU }) {
+            if (targetPlatform == MusicPlatform.KUGOU || targetPlatform == MusicPlatform.MELODY ||
+                tracks.any { unified[it.id]?.platform == MusicPlatform.KUGOU }
+            ) {
                 viewModelScope.launch {
                     val ok = trackBatchActions.createPlaylistAndAdd(
                         name = name,

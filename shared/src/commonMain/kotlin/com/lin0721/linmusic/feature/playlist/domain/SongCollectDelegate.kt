@@ -1068,7 +1068,9 @@ class SongCollectDelegate(
                 createAndAddUnified(
                     name = name,
                     track = unified,
-                    targetPlatform = userPreferences.currentPlatform.first().takeIf { it == MusicPlatform.KUGOU } ?: MusicPlatform.NETEASE,
+                    targetPlatform = userPreferences.currentPlatform.first()
+                        .takeIf { it == MusicPlatform.KUGOU || it == MusicPlatform.MELODY }
+                        ?: MusicPlatform.NETEASE,
                     likedSongIds = likedSongIds,
                     onToast = onToast
                 )
@@ -1077,13 +1079,26 @@ class SongCollectDelegate(
             onToast(AppI18n.current.playlist.toastSongNotFound)
             return
         }
-        if (userPreferences.currentPlatform.first() == MusicPlatform.KUGOU && isKugouActive() && platformPlaylistRouter != null) {
+        val currentPlatform = userPreferences.currentPlatform.first()
+        if (currentPlatform == MusicPlatform.KUGOU && isKugouActive() && platformPlaylistRouter != null) {
             val trackId = TrackId.netease(songId)
             val resolved = externalSongLikes.findUnified(trackId, songId) ?: UnifiedTrack(id = trackId, name = "")
             createAndAddUnified(
                 name = name,
                 track = resolved,
                 targetPlatform = MusicPlatform.KUGOU,
+                likedSongIds = likedSongIds,
+                onToast = onToast
+            )
+            return
+        }
+        if (currentPlatform == MusicPlatform.MELODY && platformPlaylistRouter != null) {
+            val trackId = TrackId.of(MusicPlatform.MELODY, songId.toString())
+            val resolved = externalSongLikes.findUnified(trackId, songId) ?: UnifiedTrack(id = trackId, name = "")
+            createAndAddUnified(
+                name = name,
+                track = resolved,
+                targetPlatform = MusicPlatform.MELODY,
                 likedSongIds = likedSongIds,
                 onToast = onToast
             )
@@ -1104,7 +1119,8 @@ class SongCollectDelegate(
     suspend fun createAndAddUnified(
         name: String,
         track: UnifiedTrack,
-        targetPlatform: MusicPlatform = track.platform.takeIf { it == MusicPlatform.KUGOU } ?: MusicPlatform.NETEASE,
+        targetPlatform: MusicPlatform = track.platform.takeIf { it == MusicPlatform.KUGOU || it == MusicPlatform.MELODY }
+            ?: MusicPlatform.NETEASE,
         likedSongIds: Set<Long>,
         onToast: suspend (String) -> Unit
     ) {
@@ -1130,6 +1146,38 @@ class SongCollectDelegate(
                         )
                     }
                     playlistMutationBus?.emit(PlaylistMutationEvent.Created(0L, entityId = created.id))
+                    val addError = addRes?.exceptionOrNull()
+                    if (addError != null) {
+                        onToast(addError.toUserMessage(resourceProvider))
+                    } else {
+                        onToast(AppI18n.current.playlist.toastCreatedAndAdded)
+                    }
+                    prepareUnified(track, likedSongIds, onToast = onToast)
+                }
+                ?.onFailure { onToast(it.toUserMessage(resourceProvider)) }
+            return
+        }
+        if (targetPlatform == MusicPlatform.MELODY && router != null) {
+            router.createPlaylist(MusicPlatform.MELODY, name, isPrivate = false).firstOrNull()
+                ?.onSuccess { created ->
+                    val addRes = router.addTracksToPlaylist(created.id, listOf(track)).firstOrNull()
+                    val addedOk = addRes?.isSuccess == true
+                    val melodyAcc = userPreferences.activeAccountOf(MusicPlatform.MELODY).first()
+                    if (melodyAcc != null) {
+                        libraryListStore?.onPlaylistCreated(
+                            melodyAcc.accountId,
+                            UnifiedUserPlaylist(
+                                id = created.id,
+                                name = created.name,
+                                coverUrl = if (addedOk) created.coverUrl.ifBlank { track.coverUrl } else created.coverUrl,
+                                playCount = created.playCount,
+                                trackCount = if (addedOk) maxOf(created.trackCount, 1) else created.trackCount,
+                                ownerId = melodyAcc.accountId
+                            )
+                        )
+                    }
+                    playlistMutationBus?.emit(PlaylistMutationEvent.Created(0L, entityId = created.id))
+                    playlistContentStore?.markPlaylistDirty(created.id)
                     val addError = addRes?.exceptionOrNull()
                     if (addError != null) {
                         onToast(addError.toUserMessage(resourceProvider))

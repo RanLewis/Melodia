@@ -79,7 +79,11 @@ fun LibraryCreatePlaylistSheet(
                 ) {
                     availablePlatforms.forEach { platform ->
                         val selected = platform == selectedPlatform
-                        val label = if (platform == MusicPlatform.KUGOU) common.platformKugouFull else common.platformNeteaseFull
+                        val label = when (platform) {
+                            MusicPlatform.MELODY -> common.platformMelodyFull
+                            MusicPlatform.KUGOU -> common.platformKugouFull
+                            else -> common.platformNeteaseFull
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)

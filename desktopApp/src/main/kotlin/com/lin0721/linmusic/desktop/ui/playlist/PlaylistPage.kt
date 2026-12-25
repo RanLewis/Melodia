@@ -469,13 +469,20 @@ private fun PlaylistContent(
     val unifiedTracks by viewModel.unifiedTracks.collectAsState()
     val historyState by viewModel.historyRecommendState.collectAsState()
 
+    val melodyAccount by viewModel.melodyAccount.collectAsState()
+    val isMelodyEnabled by viewModel.isMelodyEnabled.collectAsState()
+    val currentPlatform by viewModel.currentPlatform.collectAsState()
     val isKugou = state.platform == MusicPlatform.KUGOU
     val activeKugou = kugouAccount?.takeIf { isKugouEnabled }
-    val hasCloudAccount = profile != null || activeKugou != null
-    val availableCreatePlatforms = remember(profile, activeKugou) {
+    val activeMelody = melodyAccount?.takeIf { isMelodyEnabled }
+    val hasCloudAccount = profile != null || activeKugou != null || activeMelody != null
+    val availableCreatePlatforms = remember(profile, activeKugou, activeMelody, currentPlatform) {
         buildList {
+            if (activeMelody != null) add(MusicPlatform.MELODY)
             if (profile != null) add(MusicPlatform.NETEASE)
             if (activeKugou != null) add(MusicPlatform.KUGOU)
+        }.let { platforms ->
+            if (currentPlatform in platforms) listOf(currentPlatform) + platforms.filter { it != currentPlatform } else platforms
         }
     }
 

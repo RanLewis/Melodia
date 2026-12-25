@@ -19,6 +19,7 @@ class DesktopNavigator(
     val isLoggedIn: Boolean,
     val isKugouLoggedIn: Boolean = false,
     val isKugouEnabled: Boolean = false,
+    val isMelodyLoggedIn: Boolean = false,
     val browsePlatform: MusicPlatform = MusicPlatform.NETEASE,
     val openArtist: (id: Long, name: String) -> Unit,
     val openArtistEntity: (entityId: String, name: String) -> Unit = { _, _ -> },
@@ -61,7 +62,7 @@ class DesktopNavigator(
     val openCoverPreview: (url: String?, title: String, sourceBounds: CoverPreviewBounds?) -> Unit = { _, _, _ -> }
 ) {
     val isListenTogetherOpen: Boolean get() = checkListenTogetherOpen()
-    val hasCloudAccount: Boolean get() = isLoggedIn || (isKugouEnabled && isKugouLoggedIn)
+    val hasCloudAccount: Boolean get() = isLoggedIn || (isKugouEnabled && isKugouLoggedIn) || isMelodyLoggedIn
 }
 
 val LocalDesktopNavigator = compositionLocalOf<DesktopNavigator> {

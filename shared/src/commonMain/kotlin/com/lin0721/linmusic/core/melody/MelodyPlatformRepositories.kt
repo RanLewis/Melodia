@@ -247,8 +247,17 @@ class MelodyPlatformPlaylistRepository(
     override fun loadAllTracks(detail: UnifiedPlaylist): Flow<Result<List<UnifiedTrack>>> =
         flowOf(Result.success(detail.tracks))
 
-    override fun createPlaylist(platform: MusicPlatform, name: String, isPrivate: Boolean): Flow<Result<UnifiedPlaylist>> =
-        unsupported("创建歌单")
+    override fun createPlaylist(platform: MusicPlatform, name: String, isPrivate: Boolean): Flow<Result<UnifiedPlaylist>> = flow {
+        runCatching {
+            val id = gateway.createPlaylist(name)
+            UnifiedPlaylist(
+                id = PlaylistId.of(MusicPlatform.MELODY, id.toString()),
+                name = name.trim(),
+                isPublic = !isPrivate
+            )
+        }.onSuccess { emit(Result.success(it)) }
+            .onFailure { emit(Result.failure(it)) }
+    }
 
     override fun subscribePlaylist(playlistId: PlaylistId, subscribe: Boolean): Flow<Result<Unit>> =
         unsupported("收藏歌单")

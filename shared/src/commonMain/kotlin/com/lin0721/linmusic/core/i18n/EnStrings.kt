@@ -113,6 +113,7 @@ object EnStrings : MelodiaStrings {
 
         override val platformNetease = "NetEase"
         override val platformKugou = "Kugou"
+        override val platformMelodyFull = "Melody"
         override val platformNeteaseFull = "NetEase Cloud Music"
         override val platformKugouFull = "Kugou Music"
 

@@ -68,6 +68,7 @@ interface CommonStrings {
 
     val platformNetease: String
     val platformKugou: String
+    val platformMelodyFull: String
     val platformNeteaseFull: String
     val platformKugouFull: String
 

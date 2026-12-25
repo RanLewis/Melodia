@@ -113,6 +113,7 @@ object ZhCnStrings : MelodiaStrings {
 
         override val platformNetease = "网易云"
         override val platformKugou = "酷狗"
+        override val platformMelodyFull = "Melody"
         override val platformNeteaseFull = "网易云音乐"
         override val platformKugouFull = "酷狗音乐"
 

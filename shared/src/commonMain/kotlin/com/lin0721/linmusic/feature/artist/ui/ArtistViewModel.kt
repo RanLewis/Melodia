@@ -118,6 +118,18 @@ class ArtistViewModel(
     val kugouAccount: StateFlow<StoredAccount?> = userPreferences.activeAccountOf(MusicPlatform.KUGOU)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val melodyAccount: StateFlow<StoredAccount?> = userPreferences.activeAccountOf(MusicPlatform.MELODY)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val isMelodyEnabled: StateFlow<Boolean> = (settingsPreferences?.melodyPlatformEnabled ?: flowOf(true))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val currentPlatform: StateFlow<MusicPlatform> = userPreferences.currentPlatform.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = MusicPlatform.NETEASE
+    )
+
     val userProfile = userPreferences.userProfile.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
