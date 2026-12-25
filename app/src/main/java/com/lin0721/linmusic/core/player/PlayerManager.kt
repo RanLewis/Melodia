@@ -1432,9 +1432,19 @@ class PlayerManager(
             // 本地已下载文件优先播放
             val localRecord = localRecordOf(item)
 
-            // 离线时只能播已缓存的歌曲，没有缓存的沿当前方向跳到下一首可播放的
-            if (localRecord == null && !onlineState.isOnline()) {
-                val cacheKey = findOfflineCacheKey(item.songId)
+            // 播放缓存命中优先：离线必须走缓存；联网下 Melody 等官方路由曲目同样先查完整缓存，
+            // 命中即零网络请求直接播放，避免每次切歌都要先请求 Cloudflare 后端取直链
+            val cacheSongId = item.cacheSongId()
+            val preferCache = item.effectivePlatform == MusicPlatform.MELODY || usesPlatformPlayback(item)
+            val playableCacheKey = if (localRecord == null && cacheSongId > 0L &&
+                (preferCache || !onlineState.isOnline())
+            ) {
+                findCompleteCacheKey(cacheSongId)
+            } else {
+                null
+            }
+            if (localRecord == null && (playableCacheKey != null || !onlineState.isOnline())) {
+                val cacheKey = playableCacheKey
                 if (cacheKey == null) {
                     skipUnplayableOffline(index, fromIndex, playWhenReady, autoTransition)
                     return@launch
@@ -1444,6 +1454,7 @@ class PlayerManager(
                 progress.resetTo(startPosition, preserveDuration = startPosition > 0L)
                 if (playWhenReady) showPendingTrack(item)
                 val mediaItem = item.toOfflineCachedMediaItem(cacheKey, playbackQueue.playContext.value)
+                pendingSkipFromIndex = null
                 publishPlaybackSource(item, PlaybackSourceKind.CACHE)
                 playOnActiveOutput(
                     mediaItem = mediaItem,
@@ -1902,10 +1913,10 @@ class PlayerManager(
     }
 
     @OptIn(UnstableApi::class)
-    private suspend fun findOfflineCacheKey(songId: Long): String? {
+    private suspend fun findCompleteCacheKey(cacheSongId: Long): String? {
         val maxSize = settingsPreferences.audioCacheMaxSize.first()
         return withContext(Dispatchers.IO) {
-            AudioCacheManager.findCompleteKeys(context, maxSize, setOf(songId))[songId]
+            AudioCacheManager.findCompleteKeys(context, maxSize, setOf(cacheSongId))[cacheSongId]
         }
     }
 
@@ -1916,10 +1927,14 @@ class PlayerManager(
         val playable = items.filter { it.localUri != null }.mapTo(HashSet()) { it.songId }
         val remaining = items.mapTo(HashSet()) { it.songId } - playable
         playable += downloadPreferences.findVerifiedRecords(remaining).map { it.songId }
+        val cacheIds = items.filter { it.songId !in playable }
+            .mapTo(HashSet()) { it.cacheSongId() }
+            .filter { it > 0L }
         val maxSize = settingsPreferences.audioCacheMaxSize.first()
-        playable += withContext(Dispatchers.IO) {
-            AudioCacheManager.findCompleteKeys(context, maxSize, remaining - playable).keys
+        val cached = withContext(Dispatchers.IO) {
+            AudioCacheManager.findCompleteKeys(context, maxSize, cacheIds).keys
         }
+        playable += items.filter { it.cacheSongId() in cached }.map { it.songId }
         return playable
     }
 
@@ -2040,6 +2055,9 @@ class PlayerManager(
         prefetchJob = scope.launch {
             if (usesPlatformPlayback(nextItem) && platformPlaybackRouter != null) {
                 if (localRecordOf(nextItem) != null) return@launch
+                // 下一首已完整缓存时不再预取后端直链，避免 Melody 曲目临近切歌仍打 Cloudflare
+                val nextCacheSongId = nextItem.cacheSongId()
+                if (nextCacheSongId > 0L && findCompleteCacheKey(nextCacheSongId) != null) return@launch
                 val qualityCode = if (isWifiConnected()) {
                     settingsPreferences.wifiQuality.first()
                 } else {

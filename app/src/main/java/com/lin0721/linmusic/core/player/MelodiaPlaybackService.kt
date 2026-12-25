@@ -351,25 +351,26 @@ class MelodiaPlaybackService : MediaSessionService() {
             .setAllowCrossProtocolRedirects(true)
         val defaultDataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
 
-        // 每次创建数据源时读取最新配置；边听边存开启时歌曲会落到下载目录，不再重复写播放缓存
+        // 每次创建数据源时读取最新配置；边听边存开启时网络流落到下载目录，
+        // 但已完整缓存的曲目（含 Melody 联网命中）仍走缓存占位链接直接播，不受开关影响
         val dynamicDataSourceFactory = androidx.media3.datasource.DataSource.Factory {
             val streamSaveEnabled = runBlocking {
                 settingsPreferences.streamCacheEnabled.first()
             }
-            if (streamSaveEnabled) {
-                defaultDataSourceFactory.createDataSource()
-            } else {
-                val maxSize = runBlocking {
-                    settingsPreferences.audioCacheMaxSize.first()
-                }
-                val cache = AudioCacheManager.getCache(this@MelodiaPlaybackService, maxSize)
-                val cachedSource = CacheDataSource.Factory()
-                    .setCache(cache)
-                    .setUpstreamDataSourceFactory(defaultDataSourceFactory)
-                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-                    .createDataSource()
-                NetworkCacheRoutingDataSource(cachedSource, defaultDataSourceFactory.createDataSource())
+            val maxSize = runBlocking {
+                settingsPreferences.audioCacheMaxSize.first()
             }
+            val cache = AudioCacheManager.getCache(this@MelodiaPlaybackService, maxSize)
+            val cachedSource = CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(defaultDataSourceFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource()
+            NetworkCacheRoutingDataSource(
+                cached = cachedSource,
+                direct = defaultDataSourceFactory.createDataSource(),
+                cacheNetworkStreams = !streamSaveEnabled
+            )
         }
 
         val mediaSourceFactory = DefaultMediaSourceFactory(dynamicDataSourceFactory)

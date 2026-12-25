@@ -4,6 +4,14 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.lin0721.linmusic.core.melody.melodyStatSongId
+import com.lin0721.linmusic.core.source.MusicPlatform
+
+// 播放缓存使用的稳定曲库 id：Melody 队列 songId 是负数占位（按 trackId 哈希），
+// 换次进队列或换设备都可能不一致，必须换算成后端真实正数曲库 id，否则缓存永远不命中；
+// 其余平台沿用原 songId，保持既有缓存兼容。
+internal fun QueueItem.cacheSongId(): Long =
+    if (effectivePlatform == MusicPlatform.MELODY) melodyStatSongId() ?: songId else songId
 
 private fun QueueItem.toMetadata(playContext: String?, artworkUri: String?): MediaMetadata {
     val bundle = Bundle().apply {
@@ -23,11 +31,12 @@ fun QueueItem.toMediaItem(url: String, playContext: String? = null, artworkUri: 
         .setUri(url)
         .setMediaId(songId.toString())
         .setMediaMetadata(toMetadata(playContext, artworkUri))
-        .setCustomCacheKey(streamCacheKey(songId, url))
+        .setCustomCacheKey(streamCacheKey(cacheSongId(), url))
         .build()
 
 // 离线缓存曲目的占位地址前缀，本身不可访问
-internal const val OFFLINE_PLACEHOLDER_URI_PREFIX = "https://offline.invalid/"
+internal const val OFFLINE_PLACEHOLDER_HOST = "offline.invalid"
+internal const val OFFLINE_PLACEHOLDER_URI_PREFIX = "https://" + OFFLINE_PLACEHOLDER_HOST + "/"
 
 // 离线播放已完整缓存的歌曲：URL 只用于推断容器格式，完整缓存命中时不会发起网络请求
 fun QueueItem.toOfflineCachedMediaItem(cacheKey: String, playContext: String? = null, artworkUri: String? = coverUrl): MediaItem =

@@ -6,11 +6,13 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 
-// 仅在线链接走播放缓存，本地/已下载文件直读，避免被重复拷进缓存
+// 仅在线链接走播放缓存，本地/已下载文件直读，避免被重复拷进缓存；
+// cacheNetworkStreams=false（边听边存开启）时网络流直读下载目录，但离线缓存占位链接仍必须走缓存
 @UnstableApi
 class NetworkCacheRoutingDataSource(
     private val cached: DataSource,
-    private val direct: DataSource
+    private val direct: DataSource,
+    private val cacheNetworkStreams: Boolean = true
 ) : DataSource {
     private var active: DataSource? = null
 
@@ -22,7 +24,12 @@ class NetworkCacheRoutingDataSource(
     override fun open(dataSpec: DataSpec): Long {
         check(active == null) { "数据源已打开" }
         val scheme = dataSpec.uri.scheme?.lowercase()
-        val target = if (scheme == "http" || scheme == "https") cached else direct
+        val isCachePlaceholder = dataSpec.uri.host?.equals(OFFLINE_PLACEHOLDER_HOST, ignoreCase = true) == true
+        val target = when {
+            isCachePlaceholder -> cached
+            cacheNetworkStreams && (scheme == "http" || scheme == "https") -> cached
+            else -> direct
+        }
         // 先记录再 open，open 抛异常时 close() 仍能关到它
         active = target
         return target.open(dataSpec)
