@@ -1628,7 +1628,8 @@ class MpvPlaybackController(
         if (maxQualityLevel == null) {
             item.localUri?.takeIf { it.isNotBlank() }?.let { return Result.success(Playback(it, null)) }
         }
-        if (usesPlatformPlayback(item) && platformPlaybackRouter != null) {
+        val router = platformPlaybackRouter
+        if (usesPlatformPlayback(item) && router != null) {
             // Melody 队列 songId 为负数占位，真实曲库 id 与网易云同源，用作音频缓存 key
             val cacheSongId = item.melodyStatSongId().takeIf { item.effectivePlatform == MusicPlatform.MELODY }
             if (maxQualityLevel == null) {
@@ -1645,7 +1646,7 @@ class MpvPlaybackController(
             val meta = buildPlaybackTrackMeta(item)
             val officialResult = runCatching {
                 withTimeoutOrNull(PLATFORM_URL_TIMEOUT_MS) {
-                    platformPlaybackRouter.resolvePlayback(item.effectiveTrackId, preferredQuality, meta)
+                    router.resolvePlayback(item.effectiveTrackId, preferredQuality, meta)
                 } ?: Result.failure(IllegalStateException(AppI18n.current.player.core.playbackUrlTimeout))
             }.getOrElse { Result.failure(it) }
             val officialInfo = officialResult.getOrNull()
