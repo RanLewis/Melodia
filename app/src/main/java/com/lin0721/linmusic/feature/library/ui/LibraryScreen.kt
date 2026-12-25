@@ -105,7 +105,6 @@ fun LibraryScreen(
     val currentPlatform by viewModel.currentPlatform.collectAsStateWithLifecycle()
     val effectiveKugouLoggedIn = isKugouEnabled && kugouAccount != null
     val effectiveMelodyLoggedIn = isMelodyEnabled && melodyAccount != null
-    val effectiveMelodyLoggedIn = isMelodyEnabled && melodyAccount != null
     val canCreatePlaylist = userProfile != null || effectiveKugouLoggedIn || effectiveMelodyLoggedIn
     val hasCloudAccount = canCreatePlaylist || effectiveMelodyLoggedIn
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
