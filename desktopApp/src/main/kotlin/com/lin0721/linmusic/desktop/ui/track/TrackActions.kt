@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.model.Track
+import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.core.ui.components.PlaylistCollectItem
 import com.lin0721.linmusic.core.ui.components.PlaylistCollectState
 import com.lin0721.linmusic.desktop.ui.components.MenuScope
@@ -29,6 +30,7 @@ class TrackActions(
     val onToggleCollect: (Track, PlaylistCollectItem) -> Unit,
     val onSaveCollect: (Track, List<PlaylistCollectItem>) -> Unit,
     val onCreateAndAdd: (Track, String) -> Unit,
+    val onCreateAndAddForPlatform: ((Track, String, MusicPlatform) -> Unit)? = null,
     val onCreateCollect: (Track) -> Unit,
     val onDownloadAt: (Track, String) -> Unit,
     val canDownload: (Track) -> Boolean = { it.id > 0L },
@@ -52,6 +54,7 @@ fun rememberTrackActions(
     onPrepareCollect: (songId: Long) -> Unit,
     onSaveCollect: (songId: Long, items: List<PlaylistCollectItem>) -> Unit,
     onCreateAndAdd: (name: String, songId: Long) -> Unit,
+    onCreateAndAddForPlatform: ((name: String, songId: Long, platform: MusicPlatform) -> Unit)? = null,
     onDownloadAt: ((Track, String) -> Unit)? = null,
     canDownload: (Track) -> Boolean = { it.id > 0L },
     onRemove: ((Track) -> Unit)? = null,
@@ -69,7 +72,14 @@ fun rememberTrackActions(
                 onCreateAndAdd(name, track.id)
                 creatingFor = null
             },
+            onCreateForPlatform = onCreateAndAddForPlatform?.let { cb ->
+                { name, _, platform ->
+                    cb(name, track.id, platform)
+                    creatingFor = null
+                }
+            },
             onEmptyName = { navigator.showMessage(EMPTY_NAME_MESSAGE) },
+            availablePlatforms = if (onCreateAndAddForPlatform != null) navigator.availableCreatePlatforms else emptyList(),
             showPrivacy = false
         )
     }
@@ -87,6 +97,9 @@ fun rememberTrackActions(
         onToggleCollect = { track, item -> onSaveCollect(track.id, listOf(item)) },
         onSaveCollect = { track, items -> onSaveCollect(track.id, items) },
         onCreateAndAdd = { track, name -> onCreateAndAdd(name, track.id) },
+        onCreateAndAddForPlatform = onCreateAndAddForPlatform?.let { cb ->
+            { track, name, platform -> cb(name, track.id, platform) }
+        },
         onCreateCollect = { track -> requireLogin { creatingFor = track } },
         onDownloadAt = onDownloadAt ?: navigator.downloadTrackAt,
         canDownload = canDownload,

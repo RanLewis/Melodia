@@ -87,8 +87,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "PlayerManager"
+private const val PLATFORM_URL_TIMEOUT_MS = 3_000L
 
 // 网络类失败原地重试同一首的退避间隔，耗尽后转为等待网络恢复
 private val NETWORK_RETRY_DELAYS_MS = longArrayOf(2000L, 5000L, 10000L)
@@ -1528,11 +1530,15 @@ class PlayerManager(
                 }
                 val configuredQuality = UnifiedAudioQuality.fromNeteaseCode(qualityCode) ?: UnifiedAudioQuality.EXHIGH
                 val preferredQuality = DlnaPlaybackPolicy.applyQualityCap(configuredQuality, maxQualityCap)
-                val officialResult = platformPlaybackRouter.resolvePlayback(
-                    item.effectiveTrackId,
-                    preferredQuality,
-                    buildPlaybackTrackMeta(item)
-                )
+                val officialResult = runCatching {
+                    withTimeoutOrNull(PLATFORM_URL_TIMEOUT_MS) {
+                        platformPlaybackRouter.resolvePlayback(
+                            item.effectiveTrackId,
+                            preferredQuality,
+                            buildPlaybackTrackMeta(item)
+                        )
+                    } ?: Result.failure(IllegalStateException(AppI18n.current.player.core.playbackUrlTimeout))
+                }.getOrElse { Result.failure(it) }
                 val officialInfo = officialResult.getOrNull()
                 if (officialInfo != null && officialInfo.url.isNotBlank() && !officialInfo.isFreeTrial) {
                     val mediaItem = item.toMediaItem(officialInfo.url, playbackQueue.playContext.value)

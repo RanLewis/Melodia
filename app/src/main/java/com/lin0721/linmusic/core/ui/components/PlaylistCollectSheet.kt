@@ -116,7 +116,9 @@ fun PlaylistCollectSheet(
     onSaveCollection: (Long, List<PlaylistCollectItem>) -> Unit,
     onSaveNewCollection: (String, Long) -> Unit,
     sheetShape: Shape = BottomSheetShape,
-    itemCornerRadius: Dp = RadiusCompact
+    itemCornerRadius: Dp = RadiusCompact,
+    availablePlatforms: List<MusicPlatform> = emptyList(),
+    onCreateForPlatform: ((String, MusicPlatform) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -372,7 +374,9 @@ fun PlaylistCollectSheet(
         if (showCreateDialog) {
             CreatePlaylistDialog(
                 onDismiss = { showCreateDialog = false },
-                onCreate = { name -> onSaveNewCollection(name, songId) }
+                onCreate = { name -> onSaveNewCollection(name, songId) },
+                availablePlatforms = availablePlatforms,
+                onCreateForPlatform = onCreateForPlatform
             )
         }
     }
@@ -537,10 +541,8 @@ private fun CollectTargetRow(
                 overflow = TextOverflow.Ellipsis
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showsPlatformBadge(platform)) {
-                    PlatformBadge(platform)
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
+                PlatformBadge(platform, alwaysShow = true)
+                if (platform != null) Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = subtitle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

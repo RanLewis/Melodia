@@ -189,6 +189,10 @@ fun ArtistScreen(
                         onSaveNewCollection = { name, songId ->
                             viewModel.createPlaylistAndAddSong(name, songId)
                         },
+                        availableCreatePlatforms = availableCreatePlatforms,
+                        onCreateNewCollectionForPlatform = { name, platform, songId ->
+                            viewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
+                        },
                         onRequireLogin = {
                             if (isKugou) ToastManager.showToast(a.toastLoginRequired) else showLoginSheet = true
                         },

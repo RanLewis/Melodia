@@ -121,7 +121,6 @@ import com.lin0721.linmusic.desktop.ui.local.RenameLocalPlaylistDialog
 import com.lin0721.linmusic.desktop.ui.playlist.EditPlaylistDialog
 import com.lin0721.linmusic.desktop.ui.shell.LocalDesktopNavigator
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
-import com.lin0721.linmusic.desktop.ui.track.LocalCurrentAccountPlatform
 import com.lin0721.linmusic.desktop.ui.track.DangerColor
 import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.feature.library.ui.KUGOU_RECENT_PLAYLIST_ID
@@ -1070,10 +1069,7 @@ private fun LibraryRow(item: LibraryItem, onClick: () -> Unit) {
 @Composable
 private fun LibraryCompactRow(item: LibraryItem, onClick: () -> Unit) {
     val isPureLocal = LocalPureLocalMode.current
-    val showKugouBadge = !isPureLocal && !item.isLocal && !item.isCloud &&
-        item.platform == MusicPlatform.KUGOU &&
-        item.platform != LocalCurrentAccountPlatform.current &&
-        LocalDesktopNavigator.current.isKugouEnabled
+    val showPlatformBadge = !isPureLocal && !item.isLocal && !item.isCloud
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(36.dp).clip(RoundedCornerShape(6.dp))
             .clickable(onClick = onClick).padding(horizontal = 8.dp),
@@ -1097,9 +1093,9 @@ private fun LibraryCompactRow(item: LibraryItem, onClick: () -> Unit) {
             Spacer(Modifier.width(LocalBadgeSpacing))
             LocalPlaylistBadge()
         } else {
-            if (showKugouBadge) {
+            if (showPlatformBadge) {
                 Spacer(Modifier.width(LocalBadgeSpacing))
-                KugouItemBadge()
+                PlatformItemBadge(item.platform)
             }
             Text(" · ${typeLabel(item.type)}", color = DesktopColors.TextGray, fontSize = 13.sp, maxLines = 1, softWrap = false)
         }
@@ -1192,10 +1188,7 @@ internal fun LibraryItemTooltipCard(item: LibraryItem) {
 @Composable
 internal fun LibrarySubtitle(item: LibraryItem, lineHeight: TextUnit = TextUnit.Unspecified) {
     val isPureLocal = LocalPureLocalMode.current
-    val showKugouBadge = !isPureLocal && !item.isLocal && !item.isCloud &&
-        item.platform == MusicPlatform.KUGOU &&
-        item.platform != LocalCurrentAccountPlatform.current &&
-        LocalDesktopNavigator.current.isKugouEnabled
+    val showPlatformBadge = !isPureLocal && !item.isLocal && !item.isCloud
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (item.isPinned) {
             Icon(MelodiaIcons.PushPin, S.library.pinnedDesc, tint = DesktopColors.Accent, modifier = Modifier.size(13.dp))
@@ -1205,8 +1198,8 @@ internal fun LibrarySubtitle(item: LibraryItem, lineHeight: TextUnit = TextUnit.
             if (item.isLocal) {
                 LocalPlaylistBadge()
                 Spacer(Modifier.width(LocalBadgeSpacing))
-            } else if (showKugouBadge) {
-                KugouItemBadge()
+            } else if (showPlatformBadge) {
+                PlatformItemBadge(item.platform)
                 Spacer(Modifier.width(LocalBadgeSpacing))
             }
         }

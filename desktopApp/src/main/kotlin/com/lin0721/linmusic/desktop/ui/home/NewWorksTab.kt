@@ -235,7 +235,7 @@ private fun NewWorksGrid(
                 actions.onSaveCollection(songId, items)
                 collectSongId = null
             },
-            onCreate = { name ->
+            onCreate = { name, _ ->
                 actions.onSaveNewCollection(name, songId)
                 collectSongId = null
             },

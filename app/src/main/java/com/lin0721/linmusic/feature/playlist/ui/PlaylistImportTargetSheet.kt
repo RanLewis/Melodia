@@ -1,6 +1,5 @@
 package com.lin0721.linmusic.feature.playlist.ui
 
-import com.lin0721.linmusic.core.ui.components.showsPlatformBadge
 import com.lin0721.linmusic.core.ui.components.PlatformBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -163,10 +162,8 @@ fun PlaylistImportTargetSheet(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
-                                if (item.id.platform == MusicPlatform.KUGOU && showsPlatformBadge(MusicPlatform.KUGOU)) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    PlatformBadge(MusicPlatform.KUGOU)
-                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                PlatformBadge(item.id.platform, alwaysShow = true)
                             }
                         }
                     } else {

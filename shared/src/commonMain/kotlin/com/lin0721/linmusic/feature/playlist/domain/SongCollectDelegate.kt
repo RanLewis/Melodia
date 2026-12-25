@@ -1116,6 +1116,33 @@ class SongCollectDelegate(
             ?.onFailure { onToast(it.toUserMessage(resourceProvider)) }
     }
 
+    // 指定目标平台新建歌单并加歌，供双端带平台选择的创建弹窗使用
+    suspend fun createAndAddForPlatform(
+        name: String,
+        songId: Long,
+        platform: MusicPlatform,
+        likedSongIds: Set<Long>,
+        onToast: suspend (String) -> Unit
+    ) {
+        if (platform == MusicPlatform.NETEASE && songId > 0L) {
+            createAndAdd(name, songId, likedSongIds, onToast)
+            return
+        }
+        val resolved = if (songId < 0L) {
+            externalSongLikes.find(songId)?.toUnified()
+                ?: externalSongLikes.findUnified(legacySongId = songId)
+        } else {
+            null
+        } ?: UnifiedTrack(id = TrackId.of(platform, songId.toString()), name = "")
+        createAndAddUnified(
+            name = name,
+            track = resolved,
+            targetPlatform = platform,
+            likedSongIds = likedSongIds,
+            onToast = onToast
+        )
+    }
+
     suspend fun createAndAddUnified(
         name: String,
         track: UnifiedTrack,
@@ -1160,7 +1187,16 @@ class SongCollectDelegate(
         if (targetPlatform == MusicPlatform.MELODY && router != null) {
             router.createPlaylist(MusicPlatform.MELODY, name, isPrivate = false).firstOrNull()
                 ?.onSuccess { created ->
-                    val addRes = router.addTracksToPlaylist(created.id, listOf(track)).firstOrNull()
+                    // Melody 后端 addTracks 只接受 MELODY 平台曲目；网易云同源正数 id 需转为 Melody 实体
+                    val melodyTrack = if (track.platform == MusicPlatform.MELODY) track
+                    else if (track.platform == MusicPlatform.NETEASE &&
+                        track.id.rawId.toLongOrNull()?.takeIf { it > 0L } != null
+                    ) {
+                        track.copy(id = TrackId.of(MusicPlatform.MELODY, track.id.rawId))
+                    } else {
+                        track
+                    }
+                    val addRes = router.addTracksToPlaylist(created.id, listOf(melodyTrack)).firstOrNull()
                     val addedOk = addRes?.isSuccess == true
                     val melodyAcc = userPreferences.activeAccountOf(MusicPlatform.MELODY).first()
                     if (melodyAcc != null) {

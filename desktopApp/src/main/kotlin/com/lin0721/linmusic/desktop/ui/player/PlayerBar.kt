@@ -714,8 +714,8 @@ internal class PlayerBarParts(
                         playerViewModel.savePlaylistCollection(songId, items)
                         showCollectPopup = false
                     },
-                    onCreate = { name ->
-                        playerViewModel.createPlaylistAndAddSong(name, songId)
+                    onCreate = { name, platform ->
+                        playerViewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
                         showCollectPopup = false
                     },
                     onDismiss = { showCollectPopup = false }

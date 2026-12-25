@@ -145,6 +145,9 @@ fun PlaylistContent(
     canShare: Boolean? = null,
     isKugou: Boolean = false,
     overlayLikedHeart: Boolean = false,
+    playlistPlatform: com.lin0721.linmusic.core.source.MusicPlatform = if (isKugou) com.lin0721.linmusic.core.source.MusicPlatform.KUGOU else com.lin0721.linmusic.core.source.MusicPlatform.NETEASE,
+    availableCreatePlatforms: List<com.lin0721.linmusic.core.source.MusicPlatform> = emptyList(),
+    onCreateNewCollectionForPlatform: ((String, com.lin0721.linmusic.core.source.MusicPlatform, Long) -> Unit)? = null,
     resolveSongLink: ((Track) -> String?)? = null
 ) {
     val motion = LocalUiMotion.current
@@ -338,7 +341,8 @@ fun PlaylistContent(
                             canComment = canComment ?: !com.lin0721.linmusic.core.plugin.isPluginCollectionId(playlist.id),
                             canShare = canShare ?: !com.lin0721.linmusic.core.plugin.isPluginCollectionId(playlist.id),
                             isKugou = isKugou,
-                            overlayLikedHeart = overlayLikedHeart
+                            overlayLikedHeart = overlayLikedHeart,
+                            playlistPlatform = playlistPlatform
                         )
                     }
                 }
@@ -557,7 +561,11 @@ fun PlaylistContent(
             collectState = collectState,
             onDismiss = { collectSongId = null },
             onSaveCollection = onSaveCollection,
-            onSaveNewCollection = onSaveNewCollection
+            onSaveNewCollection = onSaveNewCollection,
+            availablePlatforms = availableCreatePlatforms,
+            onCreateForPlatform = onCreateNewCollectionForPlatform?.let { cb ->
+                { name, platform -> cb(name, platform, collectSongId!!) }
+            }
         )
     }
 

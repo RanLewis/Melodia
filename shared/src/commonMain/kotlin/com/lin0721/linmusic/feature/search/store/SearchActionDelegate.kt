@@ -169,22 +169,27 @@ class SearchActionDelegate(
     }
 
     fun createPlaylistAndAddSong(name: String, songId: Long) {
-        val unified = resultsStore.unifiedTracks.value[songId]
-        if (unified != null) {
-            val defaultPlatform = unified.platform.takeIf { it == MusicPlatform.KUGOU } ?: MusicPlatform.NETEASE
-            createPlaylistAndAddSongForPlatform(defaultPlatform, name, songId)
-            return
-        }
-        searchedExternal(songId)?.let { return createPlaylistAndAddExternal(name, it) }
         scope.launch {
-            songCollectDelegate.createAndAdd(name, songId, songLikeRepository.likedSongIds.value) { onToast(it) }
+            val external = searchedExternal(songId)
+            if (external != null) {
+                createPlaylistAndAddExternal(name, external)
+                return@launch
+            }
+            val current = userPreferences.currentPlatform.first()
+            val defaultPlatform = current.takeIf {
+                it == MusicPlatform.MELODY || it == MusicPlatform.KUGOU || it == MusicPlatform.NETEASE
+            } ?: resultsStore.unifiedTracks.value[songId]?.platform?.takeIf { it == MusicPlatform.KUGOU }
+                ?: MusicPlatform.NETEASE
+            createPlaylistAndAddSongForPlatform(defaultPlatform, name, songId)
         }
     }
 
     fun createPlaylistAndAddSongForPlatform(platform: MusicPlatform, name: String, songId: Long) {
         scope.launch {
             val unified = resolveTrackForCollect(songId)
-            if ((unified != null && unified.platform != MusicPlatform.NETEASE) || platform == MusicPlatform.KUGOU) {
+            if ((unified != null && unified.platform != MusicPlatform.NETEASE) ||
+                platform == MusicPlatform.KUGOU || platform == MusicPlatform.MELODY
+            ) {
                 val targetUnified = unified ?: UnifiedTrack(id = TrackId.netease(songId), name = "")
                 songCollectDelegate.createAndAddUnified(
                     name = name,

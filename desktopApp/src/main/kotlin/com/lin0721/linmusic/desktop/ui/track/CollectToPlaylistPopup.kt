@@ -75,6 +75,7 @@ import com.lin0721.linmusic.desktop.ui.components.DialogButton
 import com.lin0721.linmusic.desktop.ui.components.HoverScrollbarBox
 import com.lin0721.linmusic.desktop.ui.components.trackTextInputFocus
 import com.lin0721.linmusic.desktop.ui.components.uiTween
+import com.lin0721.linmusic.desktop.ui.shell.LocalDesktopNavigator
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
 import kotlin.math.max
 import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
@@ -99,7 +100,7 @@ fun CollectToPlaylistPopup(
     songId: Long,
     state: PlaylistCollectState,
     onSave: (List<PlaylistCollectItem>) -> Unit,
-    onCreate: (String) -> Unit,
+    onCreate: (String, MusicPlatform) -> Unit,
     onDismiss: () -> Unit
 ) {
     val density = LocalDensity.current
@@ -121,7 +122,7 @@ internal fun CollectToPlaylistDialog(
     songId: Long,
     state: PlaylistCollectState,
     onSave: (List<PlaylistCollectItem>) -> Unit,
-    onCreate: (String) -> Unit,
+    onCreate: (String, MusicPlatform) -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -135,7 +136,7 @@ private fun CollectPanel(
     songId: Long,
     state: PlaylistCollectState,
     onSave: (List<PlaylistCollectItem>) -> Unit,
-    onCreate: (String) -> Unit,
+    onCreate: (String, MusicPlatform) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -144,6 +145,10 @@ private fun CollectPanel(
     var query by remember(songId) { mutableStateOf("") }
     var creating by remember(songId) { mutableStateOf(false) }
     var newName by remember(songId) { mutableStateOf("") }
+    val platforms = LocalDesktopNavigator.current.availableCreatePlatforms
+    var selectedPlatform by remember(songId, platforms) {
+        mutableStateOf(platforms.firstOrNull() ?: MusicPlatform.NETEASE)
+    }
     val ready = state.songId == songId && !state.isLoading
     val listState = rememberLazyListState()
     val topShadowAlpha by animateFloatAsState(if (listState.canScrollBackward) 1f else 0f, uiTween(SHADOW_FADE_MS), label = "listTopShadow")
@@ -190,9 +195,39 @@ private fun CollectPanel(
         )
         Spacer(Modifier.height(8.dp))
         if (creating) {
+            if (platforms.size > 1) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    platforms.forEach { platform ->
+                        val selected = platform == selectedPlatform
+                        val label = when (platform) {
+                            MusicPlatform.MELODY -> S.common.platformMelodyFull
+                            MusicPlatform.KUGOU -> S.desktop.accountKugouGroup
+                            else -> S.desktop.accountNeteaseGroup
+                        }
+                        Box(
+                            Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(6.dp))
+                                .background(if (selected) DesktopColors.SurfaceLight else DesktopColors.Surface)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable { selectedPlatform = platform },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (selected) DesktopColors.TextPrimary else DesktopColors.TextGray,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
             CreateRow(newName, { newName = it.take(PLAYLIST_NAME_MAX_LENGTH) }, onSubmit = {
                 val trimmed = newName.trim()
-                if (trimmed.isNotEmpty()) onCreate(trimmed)
+                if (trimmed.isNotEmpty()) onCreate(trimmed, selectedPlatform)
             })
         } else {
             Row(
@@ -382,7 +417,7 @@ private fun CollectRow(item: PlaylistCollectItem, checked: Boolean, currentPlatf
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            PlatformBadge(item.platform)
+            PlatformBadge(item.platform, alwaysShow = true)
         }
         Icon(
             if (checked) MelodiaIcons.CheckCircleFilled else MelodiaIcons.Unchecked,

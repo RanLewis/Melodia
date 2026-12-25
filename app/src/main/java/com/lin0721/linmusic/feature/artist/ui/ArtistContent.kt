@@ -106,7 +106,9 @@ fun ArtistContent(
     onArtistEntityClick: ((String) -> Unit)? = null,
     onAlbumEntityClick: ((String) -> Unit)? = null,
     resolveSongLink: ((Track) -> String?)? = null,
-    onShareArtistClick: (() -> Unit)? = null
+    onShareArtistClick: (() -> Unit)? = null,
+    availableCreatePlatforms: List<com.lin0721.linmusic.core.source.MusicPlatform> = emptyList(),
+    onCreateNewCollectionForPlatform: ((String, com.lin0721.linmusic.core.source.MusicPlatform, Long) -> Unit)? = null
 ) {
     val density = LocalDensity.current
     val listState = rememberLazyListState()
@@ -344,7 +346,11 @@ fun ArtistContent(
                 collectState = collectState,
                 onDismiss = { collectSongId = null },
                 onSaveCollection = onSaveCollection,
-                onSaveNewCollection = onSaveNewCollection
+                onSaveNewCollection = onSaveNewCollection,
+                availablePlatforms = availableCreatePlatforms,
+                onCreateForPlatform = onCreateNewCollectionForPlatform?.let { cb ->
+                    { name, platform -> cb(name, platform, collectSongId!!) }
+                }
             )
         }
 

@@ -400,6 +400,14 @@ internal fun KugouItemBadge(modifier: Modifier = Modifier) {
     }
 }
 
+// 歌单来源恒定标识，避免同数字 ID 的 Melody / 网易云歌单在侧栏无法区分
+@Composable
+internal fun PlatformItemBadge(platform: MusicPlatform, modifier: Modifier = Modifier) {
+    Badge(modifier = modifier, containerColor = DesktopColors.SurfaceLight, contentColor = DesktopColors.TextGray) {
+        Text(platform.badgeName, fontSize = 10.sp)
+    }
+}
+
 @Composable
 internal fun LocalLibraryItemMenu(
     expanded: Boolean,

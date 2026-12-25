@@ -75,27 +75,22 @@ internal fun CollectSubmenuContent(track: Track, actions: TrackActions, onDismis
             else -> SubmenuList {
                 visible.forEach { item ->
                     val contains = overrides[item.playlistId] ?: item.isContains
-                    val isKugou = item.platform == MusicPlatform.KUGOU
                     SimpleMenuItem(
                         text = item.playlistName,
                         onClick = {
                             overrides[item.playlistId] = !contains
                             actions.onToggleCollect(track, item.copy(isInitiallyContains = contains, isContains = !contains))
                         },
-                        trailing = if (isKugou || contains) {
-                            {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (isKugou) PlatformBadge(MusicPlatform.KUGOU)
-                                    if (contains) {
-                                        Icon(MelodiaIcons.Check, S.desktop.alreadyInPlaylistDesc, tint = DesktopColors.Accent, modifier = Modifier.size(16.dp))
-                                    }
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PlatformBadge(item.platform, alwaysShow = true)
+                                if (contains) {
+                                    Icon(MelodiaIcons.Check, S.desktop.alreadyInPlaylistDesc, tint = DesktopColors.Accent, modifier = Modifier.size(16.dp))
                                 }
                             }
-                        } else {
-                            null
                         }
                     )
                 }
@@ -139,11 +134,7 @@ internal fun ImportSubmenuContent(
                     SimpleMenuItem(
                         text = playlist.name,
                         onClick = { onImportUnifiedTo(playlist) },
-                        trailing = if (playlist.id.platform == MusicPlatform.KUGOU) {
-                            { PlatformBadge(MusicPlatform.KUGOU) }
-                        } else {
-                            null
-                        }
+                        trailing = { PlatformBadge(playlist.id.platform, alwaysShow = true) }
                     )
                 }
             }

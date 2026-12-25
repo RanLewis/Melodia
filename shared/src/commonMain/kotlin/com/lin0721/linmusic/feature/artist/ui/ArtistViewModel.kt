@@ -720,15 +720,20 @@ class ArtistViewModel(
     }
 
     fun createPlaylistAndAddSong(name: String, songId: Long) {
-        val defaultPlatform = _unifiedTracks.value[songId]?.platform
-            ?.takeIf { it == MusicPlatform.KUGOU } ?: MusicPlatform.NETEASE
+        // 按当前主平台优先，避免在 Melody 端新建歌单落到网易云
+        val defaultPlatform = currentPlatform.value.takeIf {
+            it == MusicPlatform.MELODY || it == MusicPlatform.KUGOU || it == MusicPlatform.NETEASE
+        } ?: _unifiedTracks.value[songId]?.platform?.takeIf { it == MusicPlatform.KUGOU }
+            ?: MusicPlatform.NETEASE
         createPlaylistAndAddSongForPlatform(defaultPlatform, name, songId)
     }
 
     fun createPlaylistAndAddSongForPlatform(platform: MusicPlatform, name: String, songId: Long) {
         viewModelScope.launch {
             val unified = resolveTrackForCollect(songId)
-            if ((unified != null && unified.platform != MusicPlatform.NETEASE) || platform == MusicPlatform.KUGOU) {
+            if ((unified != null && unified.platform != MusicPlatform.NETEASE) ||
+                platform == MusicPlatform.KUGOU || platform == MusicPlatform.MELODY
+            ) {
                 val targetUnified = unified ?: UnifiedTrack(id = TrackId.netease(songId), name = "")
                 songCollectDelegate.createAndAddUnified(
                     name = name,

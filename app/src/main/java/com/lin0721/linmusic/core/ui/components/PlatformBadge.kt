@@ -52,9 +52,11 @@ enum class PlatformBadgeStyle { PILL, PILL_COMPACT }
 fun PlatformBadge(
     platform: MusicPlatform?,
     modifier: Modifier = Modifier,
-    style: PlatformBadgeStyle = PlatformBadgeStyle.PILL_COMPACT
+    style: PlatformBadgeStyle = PlatformBadgeStyle.PILL_COMPACT,
+    // 歌单归属用恒定显示，便于区分同数字 ID 的不同平台歌单
+    alwaysShow: Boolean = false
 ) {
-    if (platform == null || !showsPlatformBadge(platform)) return
+    if (platform == null || (!alwaysShow && !showsPlatformBadge(platform))) return
     val brand = Color(platform.brandColorArgb)
     when (style) {
         PlatformBadgeStyle.PILL -> Text(

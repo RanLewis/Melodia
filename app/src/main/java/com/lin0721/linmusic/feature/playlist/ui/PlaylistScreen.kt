@@ -717,6 +717,10 @@ fun PlaylistScreen(
                         onSaveNewCollection = { name, songId ->
                             viewModel.createPlaylistAndAddSong(name, songId)
                         },
+                        availableCreatePlatforms = availableCreatePlatforms,
+                        onCreateNewCollectionForPlatform = { name, platform, songId ->
+                            viewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
+                        },
                         onRequireLogin = {
                             showLoginSheet = true
                         },
@@ -791,6 +795,7 @@ fun PlaylistScreen(
                         canShare = canShare,
                         isKugou = isKugou,
                         overlayLikedHeart = state.overlayLikedHeart,
+                        playlistPlatform = state.platform,
                         resolveSongLink = { track ->
                             unifiedTracks[track.id]?.let(SongShareLink::from)
                                 ?: externalTracks[track.id]?.let(SongShareLink::from)

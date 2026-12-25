@@ -715,11 +715,12 @@ private fun DesktopCollectPromptHost(
                 )
             }
         },
-        onCreateAndAdd = { name, songId ->
+        onCreateAndAdd = { name, songId, platform ->
             scope.launch {
-                deps.songActions.collect.createAndAdd(
+                deps.songActions.collect.createAndAddForPlatform(
                     name = name,
                     songId = songId,
+                    platform = platform,
                     likedSongIds = deps.songActions.likes.likedSongIds.value,
                     onToast = { state.showMessage(it) }
                 )

@@ -515,6 +515,9 @@ private fun PlaylistContent(
         onPrepareCollect = viewModel::prepareCollectDialog,
         onSaveCollect = viewModel::savePlaylistCollection,
         onCreateAndAdd = viewModel::createPlaylistAndAddSong,
+        onCreateAndAddForPlatform = { name, songId, platform ->
+            viewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
+        },
         onDownloadAt = viewModel::downloadTrack,
         canDownload = { track -> track.id !in externalTracks && (isKugou || track.id > 0L) },
         onRemove = removeTrack
@@ -687,7 +690,7 @@ private fun PlaylistContent(
                         .background(Brush.verticalGradient(listOf(heroColor, DesktopColors.PageFill)))
                 ) {
                     Box(Modifier.onSizeChanged { heroHeightPx = it.height }) {
-                        PlaylistHero(playlist, isAlbum, isKugou, state.isKugouDiscover, count, totalMs, state.overlayLikedHeart)
+                        PlaylistHero(playlist, isAlbum, isKugou, state.isKugouDiscover, count, totalMs, state.overlayLikedHeart, state.platform)
                     }
                     PlaylistActionBar(
                         isAlbum = isAlbum,
@@ -928,7 +931,8 @@ private fun PlaylistHero(
     isKugouDiscover: Boolean,
     count: Int,
     totalMs: Long?,
-    overlayLikedHeart: Boolean = false
+    overlayLikedHeart: Boolean = false,
+    playlistPlatform: MusicPlatform = if (isKugou) MusicPlatform.KUGOU else MusicPlatform.NETEASE
 ) {
     val typeLabel = when {
         isKugouDiscover -> platformScopedLabel(MusicPlatform.KUGOU, S.home.discoverTitle)
@@ -961,7 +965,7 @@ private fun PlaylistHero(
         Column(Modifier.weight(1f).padding(start = HeaderPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(typeLabel, color = DesktopColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                PlatformBadge(if (isKugou) MusicPlatform.KUGOU else MusicPlatform.NETEASE, Modifier.padding(start = 8.dp))
+                PlatformBadge(playlistPlatform, Modifier.padding(start = 8.dp), alwaysShow = true)
             }
             Text(
                 playlist.name,

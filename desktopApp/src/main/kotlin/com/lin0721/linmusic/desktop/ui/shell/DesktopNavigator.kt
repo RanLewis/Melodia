@@ -63,6 +63,15 @@ class DesktopNavigator(
 ) {
     val isListenTogetherOpen: Boolean get() = checkListenTogetherOpen()
     val hasCloudAccount: Boolean get() = isLoggedIn || (isKugouEnabled && isKugouLoggedIn) || isMelodyLoggedIn
+    // 新建歌单可选平台：当前浏览平台排在最前，避免在 Melody 端误建到网易云
+    val availableCreatePlatforms: List<MusicPlatform>
+        get() = buildList {
+            if (isMelodyLoggedIn) add(MusicPlatform.MELODY)
+            if (isLoggedIn) add(MusicPlatform.NETEASE)
+            if (isKugouEnabled && isKugouLoggedIn) add(MusicPlatform.KUGOU)
+        }.let { platforms ->
+            if (browsePlatform in platforms) listOf(browsePlatform) + platforms.filter { it != browsePlatform } else platforms
+        }
 }
 
 val LocalDesktopNavigator = compositionLocalOf<DesktopNavigator> {

@@ -808,7 +808,29 @@ class PlayerViewModel(
 
     fun createPlaylistAndAddSong(name: String, songId: Long) {
         viewModelScope.launch {
-            songCollectDelegate.createAndAdd(name, songId, songLikeRepository.likedSongIds.value) { _toastEvent.emit(it) }
+            val platform = userPreferences.currentPlatform.first()
+            createPlaylistAndAddSongForPlatform(platform, name, songId)
+        }
+    }
+
+    fun createPlaylistAndAddSongForPlatform(platform: MusicPlatform, name: String, songId: Long) {
+        viewModelScope.launch {
+            val unified = resolveQueueUnifiedTrack(songId)
+            if (unified != null || platform == MusicPlatform.MELODY || platform == MusicPlatform.KUGOU) {
+                val target = unified ?: UnifiedTrack(
+                    id = com.lin0721.linmusic.core.platform.TrackId.netease(songId),
+                    name = ""
+                )
+                songCollectDelegate.createAndAddUnified(
+                    name = name,
+                    track = target,
+                    targetPlatform = platform,
+                    likedSongIds = songLikeRepository.likedSongIds.value,
+                    onToast = { _toastEvent.emit(it) }
+                )
+            } else {
+                songCollectDelegate.createAndAdd(name, songId, songLikeRepository.likedSongIds.value) { _toastEvent.emit(it) }
+            }
         }
     }
 

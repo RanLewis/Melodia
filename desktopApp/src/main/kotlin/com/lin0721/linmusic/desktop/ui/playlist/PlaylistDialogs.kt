@@ -290,7 +290,7 @@ internal fun ImportToPlaylistDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
-                                        PlatformBadge(playlist.id.platform, Modifier.padding(start = 6.dp))
+                                        PlatformBadge(playlist.id.platform, Modifier.padding(start = 6.dp), alwaysShow = true)
                                     }
                                     Text(S.common.linkSongCount(playlist.trackCount), color = DesktopColors.TextGray, fontSize = 12.sp)
                                 }

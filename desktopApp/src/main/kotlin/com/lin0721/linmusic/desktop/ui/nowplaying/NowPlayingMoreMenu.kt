@@ -111,7 +111,10 @@ internal fun NowPlayingMoreMenu(
         onPlayNext = {},
         onPrepareCollect = playerViewModel::prepareCollectDialog,
         onSaveCollect = playerViewModel::savePlaylistCollection,
-        onCreateAndAdd = playerViewModel::createPlaylistAndAddSong
+        onCreateAndAdd = playerViewModel::createPlaylistAndAddSong,
+        onCreateAndAddForPlatform = { name, songId, platform ->
+            playerViewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
+        }
     )
 
     val songId = track.songId

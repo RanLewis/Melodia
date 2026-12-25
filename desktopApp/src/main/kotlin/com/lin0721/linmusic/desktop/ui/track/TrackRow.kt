@@ -717,8 +717,8 @@ fun platformScopedLabel(platform: MusicPlatform, label: String): String =
     if (platform == LocalCurrentAccountPlatform.current) label else "${platform.badgeName}$label"
 
 @Composable
-fun PlatformBadge(platform: MusicPlatform, modifier: Modifier = Modifier) {
-    if (platform == LocalCurrentAccountPlatform.current) return
+fun PlatformBadge(platform: MusicPlatform, modifier: Modifier = Modifier, alwaysShow: Boolean = false) {
+    if (!alwaysShow && platform == LocalCurrentAccountPlatform.current) return
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.size(6.dp).background(Color(platform.brandColorArgb), CircleShape))
         Text(platform.badgeName, color = DesktopColors.TextGray, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
@@ -806,8 +806,12 @@ internal fun TrackLikeButton(track: Track, activeActions: TrackActions, hovered:
                     activeActions.onSaveCollect(track, items)
                     collectPopupOpen = false
                 },
-                onCreate = { name ->
-                    activeActions.onCreateAndAdd(track, name)
+                onCreate = { name, platform ->
+                    if (activeActions.onCreateAndAddForPlatform != null) {
+                        activeActions.onCreateAndAddForPlatform?.invoke(track, name, platform)
+                    } else {
+                        activeActions.onCreateAndAdd(track, name)
+                    }
                     collectPopupOpen = false
                 },
                 onDismiss = { collectPopupOpen = false }

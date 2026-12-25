@@ -111,6 +111,8 @@ private const val VOLUME_SAVE_DELAY_MS = 400L
 
 private const val CROSSFADE_PREPARE_TIMEOUT_MS = 8_000L
 private const val CROSSFADE_PREPARE_POLL_MS = 100L
+// Cloudflare 等远端取链不能阻塞起播，超时后立刻退回本地缓存或失败提示
+private const val PLATFORM_URL_TIMEOUT_MS = 3_000L
 
 // 到点时下一首仍是它才执行
 private class CrossfadePlan(
@@ -1627,20 +1629,41 @@ class MpvPlaybackController(
             item.localUri?.takeIf { it.isNotBlank() }?.let { return Result.success(Playback(it, null)) }
         }
         if (usesPlatformPlayback(item) && platformPlaybackRouter != null) {
+            // Melody 队列 songId 为负数占位，真实曲库 id 与网易云同源，用作音频缓存 key
+            val cacheSongId = item.melodyStatSongId().takeIf { item.effectivePlatform == MusicPlatform.MELODY }
             if (maxQualityLevel == null) {
                 localAudioOf(item)?.let { return Result.success(Playback(it, null)) }
+                if (cacheSongId != null && cacheSongId > 0L) {
+                    val level = settingsPreferences.wifiQuality.first()
+                    (audioCache?.completeFile(cacheSongId, level) ?: audioCache?.anyCompleteFile(cacheSongId))
+                        ?.let { return Result.success(Playback(it.absolutePath, null)) }
+                }
             }
             val rawQuality = maxQualityLevel ?: settingsPreferences.wifiQuality.first()
             val preferredQuality = UnifiedAudioQuality.fromNeteaseCode(rawQuality)
                 ?: UnifiedAudioQuality.EXHIGH
             val meta = buildPlaybackTrackMeta(item)
-            val officialResult = platformPlaybackRouter.resolvePlayback(item.effectiveTrackId, preferredQuality, meta)
+            val officialResult = runCatching {
+                withTimeoutOrNull(PLATFORM_URL_TIMEOUT_MS) {
+                    platformPlaybackRouter.resolvePlayback(item.effectiveTrackId, preferredQuality, meta)
+                } ?: Result.failure(IllegalStateException(AppI18n.current.player.core.playbackUrlTimeout))
+            }.getOrElse { Result.failure(it) }
             val officialInfo = officialResult.getOrNull()
             if (officialInfo != null && officialInfo.url.isNotBlank() && !officialInfo.isFreeTrial) {
                 if (loudnessEnabled) officialInfo.loudness?.let {
                     loudnessMeter.remember(item.effectiveTrackId, it, LoudnessSource.NETEASE)
                 }
-                return Result.success(Playback(officialInfo.url, null, declaredLevel = officialInfo.level))
+                // 首次联网播放录制缓存，后续起播直接命中本地文件，不再每次请求远端
+                val record = if (maxQualityLevel == null && cacheSongId != null && cacheSongId > 0L) {
+                    audioCache?.let { RecordRequest(cacheSongId, it.tempFile(cacheSongId, rawQuality).absolutePath) }
+                } else {
+                    null
+                }
+                return Result.success(Playback(officialInfo.url, record, declaredLevel = officialInfo.level))
+            }
+            // 远端慢或失败时，有缓存先用缓存兜底
+            if (maxQualityLevel == null && cacheSongId != null && cacheSongId > 0L) {
+                audioCache?.anyCompleteFile(cacheSongId)?.let { return Result.success(Playback(it.absolutePath, null)) }
             }
             item.external?.let { ext -> externalResolver?.resolve(ext) }?.let { fallbackUrl ->
                 return Result.success(Playback(fallbackUrl, null))

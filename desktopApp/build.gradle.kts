@@ -326,10 +326,12 @@ compose.desktop {
         javaHome = packagingJavaHome.get()
         // 中文系统默认 GBK，统一日志输出编码
         jvmArgs("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED")
-        // 实测堆不足 200MB，上限只作兜底；按需分配初始堆并定期归还空闲内存，启用字符串去重与类数据共享
+        // 实测堆不足 200MB，收紧上限只作兜底；按需分配初始堆并定期归还空闲内存，启用字符串去重与类数据共享
+        // 不设 MaxMetaspaceSize：GraalJS 沙盒/拦截器脚本会随使用累积 Metaspace，过低会直接 OOM
         jvmArgs(
             "-Xms16m",
-            "-Xmx1g",
+            "-Xmx512m",
+            "-XX:ReservedCodeCacheSize=96m",
             "-XX:MinHeapFreeRatio=15",
             "-XX:MaxHeapFreeRatio=40",
             "-XX:+UseStringDeduplication",

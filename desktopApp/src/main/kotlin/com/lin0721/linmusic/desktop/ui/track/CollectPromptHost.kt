@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lin0721.linmusic.core.i18n.S
+import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.core.ui.components.CollectPromptEvent
 import com.lin0721.linmusic.core.ui.components.PlaylistCollectItem
 import com.lin0721.linmusic.core.ui.components.PlaylistCollectState
@@ -62,7 +63,7 @@ internal fun CollectPromptHost(
     collectState: PlaylistCollectState,
     onPrepareCollect: (Long) -> Unit,
     onSaveCollect: (Long, List<PlaylistCollectItem>) -> Unit,
-    onCreateAndAdd: (String, Long) -> Unit,
+    onCreateAndAdd: (String, Long, MusicPlatform) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var activePrompt by remember { mutableStateOf<CollectPromptEvent?>(null) }
@@ -141,8 +142,8 @@ internal fun CollectPromptHost(
                     popupOpen = false
                     activePrompt = null
                 },
-                onCreate = { name ->
-                    onCreateAndAdd(name, songId)
+                onCreate = { name, platform ->
+                    onCreateAndAdd(name, songId, platform)
                     popupOpen = false
                     activePrompt = null
                 },

@@ -50,7 +50,6 @@ import com.lin0721.linmusic.core.ui.theme.MelodiaPress
 import com.lin0721.linmusic.core.ui.theme.MelodiaSpacing
 import com.lin0721.linmusic.core.ui.theme.RadiusCompact
 import com.lin0721.linmusic.core.ui.theme.PillRadius
-import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.core.ui.components.PlatformBadge
 import com.lin0721.linmusic.core.ui.theme.themedShadow
 import com.lin0721.linmusic.core.ui.theme.uiSpring
@@ -353,7 +352,7 @@ fun LibraryItemRow(
                             .padding(end = MelodiaSpacing.xs)
                     )
                 }
-                PlatformBadge(item.platform.takeIf { it == MusicPlatform.KUGOU }, Modifier.padding(end = 6.dp))
+                PlatformBadge(item.platform, Modifier.padding(end = 6.dp), alwaysShow = true)
 
                 Text(
                     text = when (item.type) {
@@ -433,7 +432,7 @@ fun LibraryGridItem(
                         .padding(end = MelodiaSpacing.xxs)
                 )
             }
-            PlatformBadge(item.platform.takeIf { it == MusicPlatform.KUGOU }, Modifier.padding(end = 4.dp))
+            PlatformBadge(item.platform, Modifier.padding(end = 4.dp), alwaysShow = true)
             Text(
                 text = item.subtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

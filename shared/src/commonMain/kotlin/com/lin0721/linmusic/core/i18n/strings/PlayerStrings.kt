@@ -64,6 +64,7 @@ interface PlayerCoreStrings {
     val noPlayableSourceForPlatform: String
     val offlineNoCachedSongsToast: String
     val cannotGetSongUrlError: String
+    val playbackUrlTimeout: String
     val loginNeteaseFirstToast: String
     val heartModeNeteaseOnlyToast: String
     val heartModeEnabledToast: String

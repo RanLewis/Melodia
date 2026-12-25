@@ -243,7 +243,10 @@ private fun ArtistContent(
         onPlayNext = viewModel::addTrackToPlayNext,
         onPrepareCollect = viewModel::prepareCollectDialog,
         onSaveCollect = viewModel::savePlaylistCollection,
-        onCreateAndAdd = viewModel::createPlaylistAndAddSong
+        onCreateAndAdd = viewModel::createPlaylistAndAddSong,
+        onCreateAndAddForPlatform = { name, songId, platform ->
+            viewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
+        }
     )
 
     val backdropUrl = remember(state.artist) { state.artist.cover.ifBlank { state.artist.avatar } }

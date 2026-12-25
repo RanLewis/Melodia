@@ -1,6 +1,5 @@
 package com.lin0721.linmusic.feature.playlist.ui
 
-import com.lin0721.linmusic.core.ui.components.showsPlatformBadge
 import com.lin0721.linmusic.core.ui.components.PlatformBadge
 import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.core.plugin.isPluginCollectionId
@@ -106,7 +105,8 @@ fun PlaylistHeaderItem(
     canComment: Boolean = !isPluginCollectionId(playlist.id),
     canShare: Boolean = !isPluginCollectionId(playlist.id),
     isKugou: Boolean = false,
-    overlayLikedHeart: Boolean = false
+    overlayLikedHeart: Boolean = false,
+    playlistPlatform: MusicPlatform = if (isKugou) MusicPlatform.KUGOU else MusicPlatform.NETEASE
 ) {
     val p = S.playlist
     val common = S.common
@@ -225,11 +225,15 @@ fun PlaylistHeaderItem(
                     if (playlist.id == -1L) {
                         Text(displayDateStr, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     } else if (playlist.id == -2L) {
-                        Text(
-                            platformScopedLabel(MusicPlatform.NETEASE, p.recordStatsSubtitle),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                platformScopedLabel(playlistPlatform, p.recordStatsSubtitle),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            PlatformBadge(playlistPlatform, alwaysShow = true)
+                        }
                     } else {
                         val creator = playlist.creator
                         val creatorModifier = if (!isKugou && creator != null && creator.userId > 0L) {
@@ -256,10 +260,8 @@ fun PlaylistHeaderItem(
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (isKugou) platformScopedLabel(MusicPlatform.KUGOU, S.artist.tabMusic) else p.madeForYouLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                             }
-                            if (isKugou && showsPlatformBadge(MusicPlatform.KUGOU)) {
-                                Spacer(Modifier.width(6.dp))
-                                PlatformBadge(MusicPlatform.KUGOU)
-                            }
+                            Spacer(Modifier.width(6.dp))
+                            PlatformBadge(playlistPlatform, alwaysShow = true)
                         }
                         val description = playlist.description
                         if (!description.isNullOrBlank()) {

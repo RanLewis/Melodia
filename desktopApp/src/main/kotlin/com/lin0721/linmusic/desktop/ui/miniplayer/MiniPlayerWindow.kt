@@ -176,8 +176,8 @@ fun MiniPlayerWindow(
                             playerViewModel.savePlaylistCollection(songId, items)
                             onDismiss()
                         },
-                        onCreate = { name ->
-                            playerViewModel.createPlaylistAndAddSong(name, songId)
+                        onCreate = { name, platform ->
+                            playerViewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
                             onDismiss()
                         },
                         onDismiss = onDismiss

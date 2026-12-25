@@ -278,7 +278,10 @@ private fun ResultsContent(
         onPlayNext = viewModel::addTrackToPlayNext,
         onPrepareCollect = viewModel::prepareCollectDialog,
         onSaveCollect = viewModel::savePlaylistCollection,
-        onCreateAndAdd = viewModel::createPlaylistAndAddSong
+        onCreateAndAdd = viewModel::createPlaylistAndAddSong,
+        onCreateAndAddForPlatform = { name, songId, platform ->
+            viewModel.createPlaylistAndAddSongForPlatform(platform, name, songId)
+        }
     )
 
     Column(Modifier.fillMaxSize()) {
