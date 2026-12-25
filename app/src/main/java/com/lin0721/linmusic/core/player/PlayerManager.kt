@@ -1929,7 +1929,7 @@ class PlayerManager(
         playable += downloadPreferences.findVerifiedRecords(remaining).map { it.songId }
         val cacheIds = items.filter { it.songId !in playable }
             .mapTo(HashSet()) { it.cacheSongId() }
-            .filter { it > 0L }
+            .filterTo(HashSet()) { it > 0L }
         val maxSize = settingsPreferences.audioCacheMaxSize.first()
         val cached = withContext(Dispatchers.IO) {
             AudioCacheManager.findCompleteKeys(context, maxSize, cacheIds).keys
