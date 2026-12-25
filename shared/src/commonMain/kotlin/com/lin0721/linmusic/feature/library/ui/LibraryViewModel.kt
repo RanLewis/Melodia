@@ -200,20 +200,22 @@ class LibraryViewModel(
 
     /** 可新建歌单的平台，当前平台排在最前，避免用户在 Melody 端新建时落到网易云。 */
     val availableCreatePlatforms: StateFlow<List<MusicPlatform>> = combine(
-        userProfile,
-        kugouAccount,
-        melodyAccount,
-        isMelodyEnabled,
-        isKugouEnabled,
+        combine(
+            userProfile,
+            kugouAccount,
+            melodyAccount,
+            isMelodyEnabled,
+            isKugouEnabled
+        ) { profile, kugouAcc, melodyAcc, melodyEnabled, kugouEnabled ->
+            buildList {
+                if (melodyEnabled && melodyAcc != null) add(MusicPlatform.MELODY)
+                if (profile != null) add(MusicPlatform.NETEASE)
+                if (kugouEnabled && kugouAcc != null) add(MusicPlatform.KUGOU)
+            }
+        },
         currentPlatform
-    ) { profile, kugouAcc, melodyAcc, melodyEnabled, kugouEnabled, current ->
-        buildList {
-            if (melodyEnabled && melodyAcc != null) add(MusicPlatform.MELODY)
-            if (profile != null) add(MusicPlatform.NETEASE)
-            if (kugouEnabled && kugouAcc != null) add(MusicPlatform.KUGOU)
-        }.let { platforms ->
-            if (current in platforms) listOf(current) + platforms.filter { it != current } else platforms
-        }
+    ) { platforms, current ->
+        if (current in platforms) listOf(current) + platforms.filter { it != current } else platforms
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
