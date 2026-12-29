@@ -61,7 +61,9 @@ def request_json(method: str, url: str, body: dict | None = None, bearer: str | 
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+                payload = json.loads(resp.read().decode("utf-8"))
+                # 后端统一响应包 {code, data, message}，业务字段在 data 下
+                return payload["data"] if isinstance(payload, dict) and "data" in payload and "code" in payload else payload
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace").strip()[:400]
             # 4xx 是确定性的业务错误，重试无意义；5xx 可能是 JWKS 上游抖动
