@@ -135,32 +135,56 @@ jobs:
           OIDC_AUDIENCE: dash.ranlewis.us.ci
         run: |
           set -euo pipefail
+          # 统一输出失败 HTTP 状态与响应体（不含任何 Authorization/签名 URL），
+          # 避免 -f 静默丢掉后端错误，便于在 Actions 日志里直接定位换票或校验失败原因。
+          req_json() {
+            local method="$1" url="$2" body="$3" auth="$4"
+            local resp code
+            resp=$(mktemp)
+            code=$(curl -sS -o "$resp" -w '%{http_code}' -X "$method" "$url" \
+              ${auth:+ -H "Authorization: Bearer $auth"} \
+              -H "Content-Type: application/json" \
+              ${body:+ -d "$body"})
+            if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+              echo "release API $method ${url%%\?*} -> HTTP $code: $(head -c 400 "$resp")" >&2
+              exit 1
+            fi
+            cat "$resp"
+          }
           publish_one() {
             local platform="$1" file="$2" tag="$3"
-            local name jwt ticket token upload_url sha md5 size
+            local name jwt ticket token upload_url sha md5 size resp code attempt
             name=$(basename "$file")
             echo "=== publish $platform : $name ==="
             jwt=$(curl -fsS \
               -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
               "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$OIDC_AUDIENCE" | jq -r '.value')
-            ticket=$(mktemp)
-            curl -fsS -X POST "$RELEASE_BASE/token" \
-              -H "Authorization: Bearer $jwt" \
-              -H "Content-Type: application/json" \
-              -d "{\"app\":\"$RELEASE_APP\",\"platform\":\"$platform\",\"tag\":\"$tag\",\"fileName\":\"$name\"}" > "$ticket"
+            # 后端首次拉取 GitHub OIDC JWKS 可能碰上短暂上游抖动，换票最多重试 3 次
+            ticket=''
+            for attempt in 1 2 3; do
+              if ticket=$(req_json POST "$RELEASE_BASE/token" \
+                "{\"app\":\"$RELEASE_APP\",\"platform\":\"$platform\",\"tag\":\"$tag\",\"fileName\":\"$name\"}" "$jwt"); then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then return 1; fi
+              echo "换票重试 $attempt/3 ..." >&2
+              sleep 3
+            done
             token=$(jq -r '.token' "$ticket")
-            upload_url=$(curl -fsS -X POST "$RELEASE_BASE/upload-url" \
-              -H "Authorization: Bearer $token" \
-              -H "Content-Type: application/json" \
-              -d "{\"fileName\":\"$name\",\"contentType\":\"application/octet-stream\"}" | jq -r '.url')
-            curl -fsS -X PUT -H "Content-Type: application/octet-stream" --data-binary @"$file" "$upload_url"
+            upload_url=$(req_json POST "$RELEASE_BASE/upload-url" \
+              "{\"fileName\":\"$name\",\"contentType\":\"application/octet-stream\"}" "$token" | jq -r '.url')
+            resp=$(mktemp)
+            code=$(curl -sS -o "$resp" -w '%{http_code}' -X PUT \
+              -H "Content-Type: application/octet-stream" --data-binary @"$file" "$upload_url")
+            if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+              echo "R2 PUT -> HTTP $code: $(head -c 400 "$resp")" >&2
+              return 1
+            fi
             sha=$(sha256sum "$file" | cut -d' ' -f1)
             md5=$(md5sum "$file" | cut -d' ' -f1)
             size=$(stat -c%s "$file")
-            curl -fsS -X POST "$RELEASE_BASE/publish" \
-              -H "Authorization: Bearer $token" \
-              -H "Content-Type: application/json" \
-              -d "{\"fileName\":\"$name\",\"version\":\"$tag\",\"sha256\":\"$sha\",\"md5\":\"$md5\",\"size\":$size,\"commitSha\":\"${{ github.sha }}\",\"runId\":\"${{ github.run_id }}\"}"
+            req_json POST "$RELEASE_BASE/publish" \
+              "{\"fileName\":\"$name\",\"version\":\"$tag\",\"sha256\":\"$sha\",\"md5\":\"$md5\",\"size\":$size,\"commitSha\":\"${{ github.sha }}\",\"runId\":\"${{ github.run_id }}\"}" "$token"
             echo ""
           }
           publish_one android "dist/android-release-apk/Melodia-v$PERSONAL_VERSION_NAME-release.apk" "$PERSONAL_VERSION_NAME"
