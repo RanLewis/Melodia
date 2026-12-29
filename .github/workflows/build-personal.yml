@@ -2,12 +2,18 @@ name: Build Personal (Android + Windows)
 
 # 个人定制构建：推送到 main 后并行构建 Android 与 Windows 桌面端，双端都成功才发布到自建更新源。
 # 版本只写在 gradle.properties#personalVersionName；versionCode 与发布逻辑都在 scripts/personal_release.py。
+# 手动触发时可填 source_run_id，跳过构建直接复用该次运行的产物重跑发布，避免反复全量构建。
 # 不影响原有的 ci.yml / release.yml 流程。
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: '复用已有构建的 Run ID（留空则重新构建双端）'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -28,6 +34,7 @@ jobs:
   android:
     name: Android APK
     needs: version
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.source_run_id == '' }}
     runs-on: ubuntu-latest
     env:
       PERSONAL_VERSION_NAME: ${{ needs.version.outputs.name }}
@@ -82,6 +89,7 @@ jobs:
   windows:
     name: Windows 桌面端
     needs: version
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.source_run_id == '' }}
     runs-on: windows-latest
     env:
       PERSONAL_VERSION_NAME: ${{ needs.version.outputs.name }}
@@ -126,7 +134,11 @@ jobs:
   publish:
     name: Publish Releases
     needs: [version, android, windows]
-    if: ${{ needs.android.result == 'success' && needs.windows.result == 'success' }}
+    if: >-
+      ${{ always() && (
+        (needs.android.result == 'success' && needs.windows.result == 'success') ||
+        (inputs.source_run_id != '' && needs.android.result == 'skipped' && needs.windows.result == 'skipped')
+      ) }}
     runs-on: ubuntu-latest
     env:
       PERSONAL_VERSION_NAME: ${{ needs.version.outputs.name }}
@@ -139,15 +151,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 下载双端产物
+      - name: 下载双端产物（本次构建）
+        if: ${{ inputs.source_run_id == '' }}
         uses: actions/download-artifact@v4
         with:
           path: dist
 
+      - name: 下载双端产物（复用指定 Run）
+        if: ${{ inputs.source_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: gh run download "$SOURCE_RUN_ID" --dir dist
+
       - name: 打包 Windows 分发目录
         run: |
           mkdir -p dist/package
-          (cd dist/windows-desktop && zip -rq ../package/Melodia-v$PERSONAL_VERSION_NAME-windows.zip .)
+          if [ -f dist/package/Melodia-v$PERSONAL_VERSION_NAME-windows.zip ]; then
+            echo "已存在 Windows zip，跳过打包"
+          else
+            (cd dist/windows-desktop && zip -rq ../package/Melodia-v$PERSONAL_VERSION_NAME-windows.zip .)
+          fi
           ls -lh dist/android-release-apk/ dist/package/
 
       - name: 上传并登记双端发布包
