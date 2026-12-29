@@ -1,5 +1,11 @@
 package com.lin0721.linmusic.feature.settings.ui
 
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +21,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +35,9 @@ import com.lin0721.linmusic.core.i18n.strings.SettingsNetworkStorageStrings
 import com.lin0721.linmusic.core.lanlink.DiscoveredLanDevice
 import com.lin0721.linmusic.core.lanlink.LanLinkPlaybackMode
 import com.lin0721.linmusic.core.lanlink.LanLinkSyncState
+import com.lin0721.linmusic.core.network.HttpStatsLogger
+import com.lin0721.linmusic.core.network.MelodyHttp3Mode
+import com.lin0721.linmusic.core.ui.components.ToastManager
 import com.lin0721.linmusic.core.ui.components.MelodiaButton
 import com.lin0721.linmusic.core.ui.components.MelodiaOutlinedButton
 import com.lin0721.linmusic.core.ui.components.MelodiaTextButton
@@ -37,6 +47,12 @@ import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
 import com.lin0721.linmusic.core.ui.icons.Warning
 import com.lin0721.linmusic.core.ui.theme.MelodiaColors
 import com.lin0721.linmusic.core.ui.theme.MelodiaSpacing
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.delay
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun NetworkSettingsView(viewModel: SettingsViewModel) {
@@ -62,6 +78,28 @@ fun NetworkSettingsView(viewModel: SettingsViewModel) {
     val syncState by viewModel.lanLinkSyncState.collectAsStateWithLifecycle()
     val syncStatusMessage by viewModel.lanLinkSyncStatusMessage.collectAsStateWithLifecycle()
 
+    val melodyHttpStatsEnabled by viewModel.melodyHttpStatsEnabled.collectAsStateWithLifecycle()
+    val melodyHttp3Mode by viewModel.melodyHttp3Mode.collectAsStateWithLifecycle()
+    var statsRefreshTick by remember { mutableIntStateOf(0) }
+    var confirmClearHttpStats by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val statsSize by produceState(initialValue = 0L, melodyHttpStatsEnabled, statsRefreshTick) {
+        while (true) {
+            value = HttpStatsLogger.sizeBytes()
+            delay(3000L)
+        }
+    }
+    val statsSummary by produceState(
+        initialValue = HttpStatsLogger.summary(),
+        melodyHttpStatsEnabled,
+        statsRefreshTick
+    ) {
+        while (true) {
+            value = HttpStatsLogger.summary()
+            delay(3000L)
+        }
+    }
+
     var pairTarget by remember { mutableStateOf<DiscoveredLanDevice?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var pairingSubmitting by remember { mutableStateOf(false) }
@@ -86,6 +124,48 @@ fun NetworkSettingsView(viewModel: SettingsViewModel) {
                     checked = mobileAlert,
                     onCheckedChange = { viewModel.updateMobileAlert(it) }
                 )
+                HorizontalDivider(color = MelodiaColors.Divider)
+                MelodyHttp3ModeSection(
+                    current = melodyHttp3Mode,
+                    onSelect = viewModel::updateMelodyHttp3Mode,
+                    ns = ns
+                )
+                HorizontalDivider(color = MelodiaColors.Divider)
+                SettingsSwitchRow(
+                    title = ns.melodyHttpStatsTitle,
+                    subtitle = ns.melodyHttpStatsSubtitle,
+                    checked = melodyHttpStatsEnabled,
+                    onCheckedChange = { viewModel.updateMelodyHttpStatsEnabled(it) }
+                )
+                if (melodyHttpStatsEnabled) {
+                    HorizontalDivider(color = MelodiaColors.Divider)
+                    val sum = statsSummary
+                    val summaryText = if (sum.h2Total + sum.h3Total == 0) {
+                        ns.melodyHttpStatsSummaryEmpty
+                    } else {
+                        ns.melodyHttpStatsSummary(
+                            h2Fail = sum.h2Fail,
+                            h2Total = sum.h2Total,
+                            h3Ok = sum.h3Total - sum.h3Fail,
+                            h3Total = sum.h3Total,
+                            zeroRtt = sum.zeroRttSuspect
+                        )
+                    }
+                    MelodyHttpStatsFileRow(
+                        title = ns.melodyHttpStatsFileTitle,
+                        subtitle = "${formatHttpStatsSize(statsSize)} · ${HttpStatsLogger.filePath()}",
+                        summaryText = summaryText,
+                        openLabel = ns.melodyHttpStatsOpenDir,
+                        clearLabel = ns.melodyHttpStatsClear,
+                        onOpen = {
+                            val opened = openHttpStatsFolder(context)
+                            ToastManager.showToast(
+                                if (opened) ns.melodyHttpStatsOpenedToast else ns.melodyHttpStatsOpenFailedToast
+                            )
+                        },
+                        onClear = { confirmClearHttpStats = true }
+                    )
+                }
             }
         }
 
@@ -380,6 +460,125 @@ fun NetworkSettingsView(viewModel: SettingsViewModel) {
             shape = MaterialTheme.shapes.medium
         )
     }
+
+    if (confirmClearHttpStats) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHttpStats = false },
+            title = { Text(ns.melodyHttpStatsClearTitle) },
+            text = { Text(ns.melodyHttpStatsClearConfirm, fontSize = 13.sp) },
+            confirmButton = {
+                MelodiaButton(onClick = {
+                    viewModel.clearMelodyHttpStats()
+                    statsRefreshTick++
+                    confirmClearHttpStats = false
+                }) { Text(ns.melodyHttpStatsClear) }
+            },
+            dismissButton = {
+                MelodiaTextButton(onClick = { confirmClearHttpStats = false }) {
+                    Text(common.cancel, color = MaterialTheme.colorScheme.onSurface)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.medium
+        )
+    }
+}
+
+@Composable
+private fun MelodyHttp3ModeSection(
+    current: MelodyHttp3Mode,
+    onSelect: (MelodyHttp3Mode) -> Unit,
+    ns: SettingsNetworkStorageStrings
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(ns.melodyHttp3ModeTitle, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+        Text(ns.melodyHttp3ModeSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        LanLinkPlaybackModeOptionCard(
+            title = ns.melodyHttp3ModeH2,
+            description = "HTTP/2",
+            selected = current == MelodyHttp3Mode.H2_ONLY,
+            onClick = { onSelect(MelodyHttp3Mode.H2_ONLY) }
+        )
+        LanLinkPlaybackModeOptionCard(
+            title = ns.melodyHttp3ModeH3,
+            description = "QUIC / HTTP/3",
+            selected = current == MelodyHttp3Mode.H3_PREFERRED,
+            onClick = { onSelect(MelodyHttp3Mode.H3_PREFERRED) }
+        )
+    }
+}
+
+@Composable
+private fun MelodyHttpStatsFileRow(
+    title: String,
+    subtitle: String,
+    summaryText: String,
+    openLabel: String,
+    clearLabel: String,
+    onOpen: () -> Unit,
+    onClear: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+        Spacer(Modifier.height(2.dp))
+        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(summaryText, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(MelodiaSpacing.sm)) {
+            MelodiaOutlinedButton(onClick = onOpen) { Text(openLabel) }
+            MelodiaOutlinedButton(onClick = onClear) {
+                Text(clearLabel, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+private fun formatHttpStatsSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> "%.1f KB".format(bytes / 1024.0)
+    else -> "%.2f MB".format(bytes / (1024.0 * 1024.0))
+}
+
+/** Android 私有目录无法由系统文件管理器直开；导出一份副本到「下载/Melodia」并交给系统查看。 */
+private fun openHttpStatsFolder(context: Context): Boolean {
+    val source = HttpStatsLogger.directory()?.let { File(it, HttpStatsLogger.FILE_NAME) }
+        ?: return false
+    if (!source.exists()) return false
+    return runCatching {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val name = "melody_http_stats_$stamp.jsonl"
+        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Melodia")
+            }
+            val target = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: return false
+            context.contentResolver.openOutputStream(target)?.use { out ->
+                source.inputStream().use { input -> input.copyTo(out) }
+            } ?: return false
+            target
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Melodia")
+            if (!dir.exists() && !dir.mkdirs()) return false
+            val copy = File(dir, name)
+            source.copyTo(copy, overwrite = true)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copy)
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "text/plain")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, name))
+        true
+    }.getOrDefault(false)
 }
 
 @Composable

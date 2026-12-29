@@ -144,6 +144,10 @@ class SettingsViewModel(
     val downloadFallbackHighestQuality = settingsPreferences.downloadFallbackHighestQuality.asState(false)
 
     val useRealIp = settingsPreferences.useRealIp.asState(false)
+    val melodyHttpStatsEnabled = settingsPreferences.melodyHttpStatsEnabled.asState(false)
+    val melodyHttp3Mode = settingsPreferences.melodyHttp3Mode.asState(
+        com.lin0721.linmusic.core.network.MelodyHttp3Mode.H2_ONLY
+    )
 
     val realIpValue = realIpDraft.value
 
@@ -465,6 +469,11 @@ class SettingsViewModel(
         launchSave { settingsPreferences.saveDownloadFallbackHighestQuality(enabled) }
 
     fun updateUseRealIp(enabled: Boolean) = launchSave { settingsPreferences.saveUseRealIp(enabled) }
+    fun updateMelodyHttpStatsEnabled(enabled: Boolean) =
+        launchSave { settingsPreferences.saveMelodyHttpStatsEnabled(enabled) }
+    fun updateMelodyHttp3Mode(mode: com.lin0721.linmusic.core.network.MelodyHttp3Mode) =
+        launchSave { settingsPreferences.saveMelodyHttp3Mode(mode) }
+    fun clearMelodyHttpStats(): Boolean = com.lin0721.linmusic.core.network.HttpStatsLogger.clear()
 
     fun updateRealIpValue(ip: String) = realIpDraft.set(ip)
 

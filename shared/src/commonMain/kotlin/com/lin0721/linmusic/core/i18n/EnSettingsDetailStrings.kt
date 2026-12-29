@@ -444,6 +444,23 @@ internal val EnSettingsDetailStrings: SettingsDetailStrings = object : SettingsD
         override val realIpSubtitle = "Optional custom IP; leave blank for a random address"
         override val realIpPlaceholder = "IP 127.0.0.1"
 
+        override val melodyHttp3ModeTitle = "Melody network protocol"
+        override val melodyHttp3ModeSubtitle = "HTTP/2 by default; restart to apply. Falls back automatically if HTTP/3 fails"
+        override val melodyHttp3ModeH2 = "HTTP/2 only"
+        override val melodyHttp3ModeH3 = "Prefer HTTP/3"
+        override val melodyHttpStatsTitle = "Enable Melody HTTP Stats Log"
+        override val melodyHttpStatsSubtitle = "Records backend connection timing only, in a separate file"
+        override val melodyHttpStatsFileTitle = "Melody HTTP stats log"
+        override val melodyHttpStatsOpenDir = "Open folder"
+        override val melodyHttpStatsClear = "Clear"
+        override val melodyHttpStatsClearTitle = "Clear Melody HTTP stats log"
+        override val melodyHttpStatsClearConfirm = "Clear the Melody HTTP stats log?"
+        override val melodyHttpStatsOpenFailedToast = "Cannot open folder; check Downloads/Melodia for the exported copy"
+        override val melodyHttpStatsOpenedToast = "Exported stats copy to Downloads/Melodia"
+        override val melodyHttpStatsSummaryEmpty = "No stats yet (last 200 requests only)"
+        override fun melodyHttpStatsSummary(h2Fail: Int, h2Total: Int, h3Ok: Int, h3Total: Int, zeroRtt: Int): String =
+            "HTTP/2 failed $h2Fail/$h2Total · HTTP/3 ok $h3Ok/$h3Total · 0-RTT likely $zeroRtt"
+
         override val lanLinkTitle = "LAN Sync"
         override val lanLinkSubtitle = "Pair with Melodia Desktop on the same LAN to sync external tracks and favorites"
         override val lanKeepaliveTitle = "Keep Alive in Background"

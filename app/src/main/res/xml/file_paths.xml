@@ -6,4 +6,7 @@
     <cache-path name="local_covers" path="local_covers/" />
     <!-- 歌词分享卡片导出图 -->
     <cache-path name="share_cards" path="share_cards/" />
+    <!-- Melody HTTP 统计日志 -->
+    <files-path name="http_stats" path="diagnostics/" />
+    <external-path name="downloads_melodia" path="Download/Melodia/" />
 </paths>

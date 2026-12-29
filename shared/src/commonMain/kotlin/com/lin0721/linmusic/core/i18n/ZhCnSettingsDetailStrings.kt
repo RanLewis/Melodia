@@ -444,6 +444,23 @@ internal val ZhCnSettingsDetailStrings: SettingsDetailStrings = object : Setting
         override val realIpSubtitle = "可在此处输入国内 IP，不填写则为随机"
         override val realIpPlaceholder = "IP 127.0.0.1"
 
+        override val melodyHttp3ModeTitle = "Melody 网络协议"
+        override val melodyHttp3ModeSubtitle = "默认仅 HTTP/2；切换后重启应用生效，HTTP/3 不可用时自动降级"
+        override val melodyHttp3ModeH2 = "仅 HTTP/2"
+        override val melodyHttp3ModeH3 = "优先 HTTP/3"
+        override val melodyHttpStatsTitle = "启动 Melody HTTP Stats Log"
+        override val melodyHttpStatsSubtitle = "仅记录自建后端的建连与耗时，独立文件，不影响诊断日志"
+        override val melodyHttpStatsFileTitle = "Melody HTTP 统计日志"
+        override val melodyHttpStatsOpenDir = "打开目录"
+        override val melodyHttpStatsClear = "清除"
+        override val melodyHttpStatsClearTitle = "清除 Melody HTTP 统计日志"
+        override val melodyHttpStatsClearConfirm = "确定要清除 Melody HTTP 统计日志吗？"
+        override val melodyHttpStatsOpenFailedToast = "无法打开目录，请到「下载/Melodia」查看导出的副本"
+        override val melodyHttpStatsOpenedToast = "已导出统计副本到「下载/Melodia」"
+        override val melodyHttpStatsSummaryEmpty = "暂无统计（仅统计最近 200 次请求）"
+        override fun melodyHttpStatsSummary(h2Fail: Int, h2Total: Int, h3Ok: Int, h3Total: Int, zeroRtt: Int): String =
+            "HTTP/2 失败 $h2Fail/$h2Total · HTTP/3 成功 $h3Ok/$h3Total · 疑似 0-RTT $zeroRtt"
+
         override val lanLinkTitle = "局域网联动"
         override val lanLinkSubtitle = "开启后可与同一局域网内的桌面端配对，双向同步歌单外部歌曲与外部红心"
         override val lanKeepaliveTitle = "后台保持连接"

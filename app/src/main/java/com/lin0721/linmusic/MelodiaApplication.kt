@@ -57,6 +57,8 @@ import com.lin0721.linmusic.di.sourceModule
 import com.lin0721.linmusic.core.source.LxPluginManager
 import com.lin0721.linmusic.core.plugin.PluginHostInfo
 import com.lin0721.linmusic.core.plugin.PluginRepository
+import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
+import com.lin0721.linmusic.core.network.HttpStatsLogger
 import com.lin0721.linmusic.di.updateModule
 import com.lin0721.linmusic.di.viewModelModule
 import com.lin0721.linmusic.feature.recognition.service.RecognitionTileService
@@ -85,6 +87,7 @@ class MelodiaApplication : Application() {
     private val downloadWorkerFactory: DownloadWorkerFactory by inject()
     private val localPlayerManager = inject<PlayerManager>()
     private val settingsPreferences: SettingsPreferences by inject()
+    private val apiCapturePreferences: ApiCapturePreferences by inject()
     private val lxPluginEngine: LxPluginEngine by inject()
     private val lanLinkAndroidClient: LanLinkAndroidClient by inject()
     private val lanLinkPreferences: LanLinkPreferences by inject()
@@ -104,6 +107,7 @@ class MelodiaApplication : Application() {
         // 尽早初始化，覆盖 Koin/Coil 启动阶段的崩溃与日志
         AppEnvironment.isDebug = BuildConfig.DEBUG
         AppLogger.init(this)
+        HttpStatsLogger.init(filesDir, enabled = false, allowedHost = null)
         CrashHandler.init(this)
         androidx.media3.decoder.ffmpeg.FfmpegLibrary.setLibraryPath(
             FfmpegComponentManager.defaultLibraryFile(this).absolutePath
@@ -144,8 +148,21 @@ class MelodiaApplication : Application() {
         // Koin 启动后立即同步初始化全局语言，确保首个界面及后台组件读取一致
         currentAppLanguage = runCatching {
             runBlocking { settingsPreferences.appLanguage.first() }
-        }.getOrDefault(AppLanguage.SYSTEM)
+            }.getOrDefault(AppLanguage.SYSTEM)
         AppI18n.update(currentAppLanguage, currentSystemLanguageTag())
+
+        // Melody HTTP 统计日志：与诊断日志完全独立，随开关与后端地址实时生效
+        appScope.launch {
+            combine(
+                settingsPreferences.melodyHttpStatsEnabled,
+                apiCapturePreferences.backendUrl
+            ) { enabled, url -> enabled to url }.collect { (enabled, url) ->
+                HttpStatsLogger.setEnabled(enabled)
+                HttpStatsLogger.setAllowedHost(
+                    runCatching { java.net.URI(url).host }.getOrNull()
+                )
+            }
+        }
 
         // 持续监听语言偏好变更并联动刷新桌面小组件与快捷磁贴
         appScope.launch {

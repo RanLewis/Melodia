@@ -2,6 +2,9 @@ package com.lin0721.linmusic.core.melody
 
 import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
 import com.lin0721.linmusic.core.network.AppError
+import com.lin0721.linmusic.core.network.BackendHttpTransport
+import com.lin0721.linmusic.core.network.DefaultBackendHttpTransport
+import com.lin0721.linmusic.core.network.applyBackendStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -34,7 +37,8 @@ import java.util.concurrent.TimeUnit
  * - 单独的 OkHttpClient，不挂网易云加密/捕获拦截器。
  */
 class MelodyGateway(
-    private val preferences: ApiCapturePreferences
+    private val preferences: ApiCapturePreferences,
+    transport: BackendHttpTransport = DefaultBackendHttpTransport
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -48,6 +52,7 @@ class MelodyGateway(
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
+        .applyBackendStats(transport)
         .build()
 
     @Volatile

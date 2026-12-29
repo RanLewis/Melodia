@@ -384,6 +384,23 @@ interface SettingsNetworkStorageStrings {
     val realIpSubtitle: String
     val realIpPlaceholder: String
 
+    // Melody 自建后端协议与 HTTP 统计日志
+    val melodyHttp3ModeTitle: String
+    val melodyHttp3ModeSubtitle: String
+    val melodyHttp3ModeH2: String
+    val melodyHttp3ModeH3: String
+    val melodyHttpStatsTitle: String
+    val melodyHttpStatsSubtitle: String
+    val melodyHttpStatsFileTitle: String
+    val melodyHttpStatsOpenDir: String
+    val melodyHttpStatsClear: String
+    val melodyHttpStatsClearTitle: String
+    val melodyHttpStatsClearConfirm: String
+    val melodyHttpStatsOpenFailedToast: String
+    val melodyHttpStatsOpenedToast: String
+    val melodyHttpStatsSummaryEmpty: String
+    fun melodyHttpStatsSummary(h2Fail: Int, h2Total: Int, h3Ok: Int, h3Total: Int, zeroRtt: Int): String
+
     // 局域网联动
     val lanLinkTitle: String
     val lanLinkSubtitle: String

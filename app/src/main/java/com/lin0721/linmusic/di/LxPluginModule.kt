@@ -4,6 +4,11 @@ import com.lin0721.linmusic.core.apiintercept.ApiCaptureDispatcher
 import com.lin0721.linmusic.core.apiintercept.ApiCapturePreferences
 import com.lin0721.linmusic.core.apiintercept.ApiCaptureSettings
 import com.lin0721.linmusic.core.apiintercept.BackendReporter
+import com.lin0721.linmusic.core.network.AndroidBackendHttpTransport
+import com.lin0721.linmusic.core.network.BackendHttpTransport
+import com.lin0721.linmusic.core.network.MelodyHttp3Mode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.lin0721.linmusic.core.plugin.ScriptSandboxFactory
 import com.lin0721.linmusic.core.preferences.PreferencesStores
 import com.lin0721.linmusic.core.preferences.get
@@ -24,7 +29,17 @@ import org.koin.dsl.module
 // LX Music 插件沙盒与音源注入模块；脚本沙盒工厂与插件系统共用
 val lxPluginModule = module {
     single { ApiCapturePreferences(PreferencesStores.get(androidContext(), PreferencesStores.API_CAPTURE)) }
-    single { BackendReporter(get(), get()) }
+    single<BackendHttpTransport> {
+        val settings: com.lin0721.linmusic.core.preferences.SettingsPreferences = get()
+        val capture: ApiCapturePreferences = get()
+        val h3Preferred = runBlocking { settings.melodyHttp3Mode.first() } == MelodyHttp3Mode.H3_PREFERRED
+        AndroidBackendHttpTransport(
+            context = androidContext(),
+            backendUrl = runBlocking { capture.currentBackendUrl() },
+            enableHttp3 = h3Preferred
+        )
+    }
+    single { BackendReporter(get(), get(), get()) }
     single {
         ApiCaptureDispatcher(
             preferences = get(),

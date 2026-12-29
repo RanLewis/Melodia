@@ -17,6 +17,7 @@ import com.lin0721.linmusic.core.lanlink.LanLinkPlaybackMode
 import com.lin0721.linmusic.core.lanlink.LanLinkPlaybackModeState
 import com.lin0721.linmusic.core.lanlink.LanLinkPlaybackModeStore
 import com.lin0721.linmusic.core.log.AppLogger
+import com.lin0721.linmusic.core.network.HttpStatsLogger
 import com.lin0721.linmusic.core.player.CrossfadePolicy
 import com.lin0721.linmusic.core.player.PersonalFmMode
 import com.lin0721.linmusic.core.player.PodcastSpeedPolicy
@@ -201,6 +202,10 @@ class SettingsPreferences(
         private val KEY_PLAYLIST_TRACK_INDEX_ENABLED = booleanPreferencesKey("playlist_track_index_enabled")
         // 用户主动忽略的更新版本 tag，默认空串表示未忽略任何版本
         private val KEY_IGNORED_UPDATE_TAG = stringPreferencesKey("ignored_update_tag")
+        // Melody 自建后端 HTTP 统计日志开关，默认关闭（零开销、不改变现有行为）
+        private val KEY_MELODY_HTTP_STATS_ENABLED = booleanPreferencesKey("melody_http_stats_enabled")
+        // Melody 自建后端协议档位，默认仅 HTTP/2；H3 需要 Android Cronet 支持
+        private val KEY_MELODY_HTTP3_MODE = stringPreferencesKey("melody_http3_mode")
         // 全屏歌词字体大小，默认 22sp
         private val KEY_FULL_SCREEN_LYRIC_TEXT_SIZE = intPreferencesKey("full_screen_lyric_text_size")
         // 全屏歌词对齐方式，默认 "left"
@@ -955,6 +960,30 @@ class SettingsPreferences(
     suspend fun saveAllowPrereleaseChannel(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[KEY_ALLOW_PRERELEASE_CHANNEL] = enabled
+        }
+    }
+
+    // Melody 自建后端 HTTP 统计日志开关 Flow
+    val melodyHttpStatsEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_MELODY_HTTP_STATS_ENABLED] ?: false
+    }
+
+    suspend fun saveMelodyHttpStatsEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_MELODY_HTTP_STATS_ENABLED] = enabled
+        }
+        HttpStatsLogger.setEnabled(enabled)
+    }
+
+    // Melody 自建后端协议档位 Flow
+    val melodyHttp3Mode: Flow<com.lin0721.linmusic.core.network.MelodyHttp3Mode> =
+        dataStore.data.map { prefs ->
+            com.lin0721.linmusic.core.network.MelodyHttp3Mode.fromStorage(prefs[KEY_MELODY_HTTP3_MODE])
+        }
+
+    suspend fun saveMelodyHttp3Mode(mode: com.lin0721.linmusic.core.network.MelodyHttp3Mode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_MELODY_HTTP3_MODE] = mode.storageValue
         }
     }
 

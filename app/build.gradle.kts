@@ -157,6 +157,9 @@ dependencies {
     // Network
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
+    // 仅自建后端按需启用 HTTP/3；未开启时不加载 Cronet 引擎
+    implementation(libs.cronet.embedded)
+    implementation(libs.cronet.okhttp)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)

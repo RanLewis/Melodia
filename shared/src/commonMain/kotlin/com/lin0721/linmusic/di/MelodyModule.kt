@@ -1,5 +1,7 @@
 package com.lin0721.linmusic.di
 
+import com.lin0721.linmusic.core.network.BackendHttpTransport
+import com.lin0721.linmusic.core.network.DefaultBackendHttpTransport
 import com.lin0721.linmusic.core.melody.MelodyAuthProvider
 import com.lin0721.linmusic.core.melody.MelodyGateway
 import com.lin0721.linmusic.core.melody.MelodyPlaybackProvider
@@ -15,7 +17,8 @@ import org.koin.dsl.module
  * 依赖 ApiCapturePreferences（各端模块已注册）提供后端地址/密码/token。
  */
 val melodyModule = module {
-    single { MelodyGateway(get()) }
+    single<BackendHttpTransport> { DefaultBackendHttpTransport }
+    single { MelodyGateway(get(), get()) }
     single { MelodyAuthProvider(get(), get()) }
     single { MelodyPlaybackProvider(get()) }
     single { MelodyPlatformSearchRepository(get()) }

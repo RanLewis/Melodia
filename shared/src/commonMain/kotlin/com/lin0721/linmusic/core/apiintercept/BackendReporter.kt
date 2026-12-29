@@ -1,6 +1,9 @@
 package com.lin0721.linmusic.core.apiintercept
 
 import com.lin0721.linmusic.core.log.AppLogger
+import com.lin0721.linmusic.core.network.BackendHttpTransport
+import com.lin0721.linmusic.core.network.DefaultBackendHttpTransport
+import com.lin0721.linmusic.core.network.applyBackendStats
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -32,13 +35,15 @@ import java.util.concurrent.TimeUnit
  */
 class BackendReporter(
     private val preferences: ApiCapturePreferences,
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true },
+    transport: BackendHttpTransport = DefaultBackendHttpTransport
 ) {
     private val client = OkHttpClient.Builder()
         .proxy(java.net.Proxy.NO_PROXY)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
+        .applyBackendStats(transport)
         .build()
 
     private val loginMutex = Mutex()

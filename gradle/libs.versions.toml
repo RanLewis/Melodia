@@ -98,6 +98,10 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 
+# Cronet (HTTP/3, Android only, opt-in)
+cronet-embedded = { group = "org.chromium.net", name = "cronet-embedded", version = "500.1.0" }
+cronet-okhttp = { group = "com.google.net.cronet", name = "cronet-okhttp", version = "0.1.2" }
+
 # Retrofit
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
