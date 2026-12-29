@@ -43,9 +43,16 @@ android {
         applicationId = "com.lin0721.linmusic"
         minSdk = 26
         targetSdk = 36
-        // CI 打 tag 发布时通过 -PreleaseVersionCode/-PreleaseVersionName 覆盖，本地构建保持默认值
-        versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1010099
-        versionName = (project.findProperty("releaseVersionName") as String?) ?: "1.1.0"
+        // 个人版默认版本来自 gradle.properties#personalVersionName；CI 打 tag 发布时通过 -PreleaseVersionCode/-PreleaseVersionName 覆盖
+        val personalVersion = (project.findProperty("personalVersionName") as String?) ?: "1.1.0"
+        val personalCode = personalVersion.split(".").map { it.toIntOrNull() ?: 0 }.let {
+            val major = it.getOrElse(0) { 0 }
+            val minor = it.getOrElse(1) { 0 }
+            val patch = it.getOrElse(2) { 0 }
+            (major * 10000 + minor * 100 + patch) * 100 + 99
+        }
+        versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: personalCode
+        versionName = (project.findProperty("releaseVersionName") as String?) ?: personalVersion
         buildConfigField("String", "MELODY_RELEASE_KEY", "\"$melodyReleaseKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
