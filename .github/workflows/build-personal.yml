@@ -135,6 +135,7 @@ jobs:
           OIDC_AUDIENCE: dash.ranlewis.us.ci
         run: |
           set -euo pipefail
+          trap 'echo "::error title=Publish shell failed::line=$LINENO exit=$? cmd=$BASH_COMMAND" >&2' ERR
           # 统一输出失败 HTTP 状态与响应体（不含任何 Authorization/签名 URL），
           # 避免 -f 静默丢掉后端错误，便于在 Actions 日志里直接定位换票或校验失败原因。
           req_json() {
@@ -157,9 +158,11 @@ jobs:
             local name jwt ticket token upload_url sha md5 size resp code attempt
             name=$(basename "$file")
             echo "=== publish $platform : $name ==="
+            echo "step: request OIDC JWT"
             jwt=$(curl -fsS \
               -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
               "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$OIDC_AUDIENCE" | jq -r '.value')
+            echo "step: OIDC JWT obtained"
             # 后端首次拉取 GitHub OIDC JWKS 可能碰上短暂上游抖动，换票最多重试 3 次
             ticket=''
             for attempt in 1 2 3; do
@@ -171,7 +174,9 @@ jobs:
               echo "换票重试 $attempt/3 ..." >&2
               sleep 3
             done
+            echo "step: CI ticket obtained"
             token=$(jq -r '.token' "$ticket")
+            echo "step: request upload-url"
             upload_url=$(req_json POST "$RELEASE_BASE/upload-url" \
               "{\"fileName\":\"$name\",\"contentType\":\"application/octet-stream\"}" "$token" | jq -r '.url')
             resp=$(mktemp)
@@ -181,6 +186,7 @@ jobs:
               echo "::error title=R2 upload failed::R2 PUT -> HTTP $code: $(head -c 400 "$resp")" >&2
               return 1
             fi
+            echo "step: R2 upload ok, register artifact"
             sha=$(sha256sum "$file" | cut -d' ' -f1)
             md5=$(md5sum "$file" | cut -d' ' -f1)
             size=$(stat -c%s "$file")
