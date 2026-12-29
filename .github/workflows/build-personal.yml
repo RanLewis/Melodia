@@ -146,7 +146,8 @@ jobs:
               -H "Content-Type: application/json" \
               ${body:+ -d "$body"})
             if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
-              echo "release API $method ${url%%\?*} -> HTTP $code: $(head -c 400 "$resp")" >&2
+              local detail="release API $method ${url%%\?*} -> HTTP $code: $(head -c 400 "$resp")"
+              echo "::error title=Release API failed::$detail" >&2
               exit 1
             fi
             cat "$resp"
@@ -177,7 +178,7 @@ jobs:
             code=$(curl -sS -o "$resp" -w '%{http_code}' -X PUT \
               -H "Content-Type: application/octet-stream" --data-binary @"$file" "$upload_url")
             if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
-              echo "R2 PUT -> HTTP $code: $(head -c 400 "$resp")" >&2
+              echo "::error title=R2 upload failed::R2 PUT -> HTTP $code: $(head -c 400 "$resp")" >&2
               return 1
             fi
             sha=$(sha256sum "$file" | cut -d' ' -f1)
