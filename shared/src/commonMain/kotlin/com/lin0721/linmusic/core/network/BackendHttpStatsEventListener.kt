@@ -39,7 +39,7 @@ class BackendHttpStatsEventListener : EventListener() {
         call: Call,
         inetSocketAddress: InetSocketAddress,
         proxy: Proxy,
-        protocol: Protocol
+        protocol: Protocol?
     ) {
         val state = HttpStatsLogger.stateOf(call) ?: return
         state.connectEndMs = System.currentTimeMillis()
@@ -55,7 +55,7 @@ class BackendHttpStatsEventListener : EventListener() {
         call: Call,
         inetSocketAddress: InetSocketAddress,
         proxy: Proxy,
-        protocol: Protocol,
+        protocol: Protocol?,
         throwable: IOException
     ) {
         val state = HttpStatsLogger.stateOf(call) ?: return
@@ -123,7 +123,8 @@ class BackendHttpStatsEventListener : EventListener() {
         )
     }
 
-    private fun normalizeProtocol(protocol: Protocol): String = when (protocol) {
+    private fun normalizeProtocol(protocol: Protocol?): String = when (protocol) {
+        null -> ""
         Protocol.HTTP_2 -> "h2"
         Protocol.HTTP_1_1 -> "h1"
         else -> protocol.name.lowercase()
