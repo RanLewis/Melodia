@@ -28,6 +28,9 @@ val hasReleaseSigning = releaseStoreFile != null &&
         releaseKeyPassword != null &&
         rootProject.file(releaseStoreFile).exists()
 
+// 自建更新源软件级凭据：CI 从 Secrets 注入，缺省时客户端自动回退原 GitHub Release 更新
+val melodyReleaseKey = (project.findProperty("melodyReleaseKey") as String?).orEmpty()
+
 android {
     namespace = "com.lin0721.linmusic"
     compileSdk {
@@ -43,6 +46,7 @@ android {
         // CI 打 tag 发布时通过 -PreleaseVersionCode/-PreleaseVersionName 覆盖，本地构建保持默认值
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1010099
         versionName = (project.findProperty("releaseVersionName") as String?) ?: "1.1.0"
+        buildConfigField("String", "MELODY_RELEASE_KEY", "\"$melodyReleaseKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

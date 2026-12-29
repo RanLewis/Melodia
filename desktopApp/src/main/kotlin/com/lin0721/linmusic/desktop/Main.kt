@@ -230,7 +230,12 @@ fun main(args: Array<String>) {
         modules(
             platformModuleFor(System.getProperty("os.name").orEmpty()),
             desktopPlatformModule, networkModule, repositoryModule, kugouModule, melodyModule, platformRouterModule, sourceModule, desktopViewModelModule,
-            updateModule(AppInfo.versionCode), pluginModule { File(DesktopPaths.dataDir, "plugins") },
+            updateModule(
+                currentVersionCode = AppInfo.versionCode,
+                currentVersionName = AppInfo.version,
+                releaseKey = System.getProperty("melodia.release.key").orEmpty(),
+                platform = desktopReleasePlatform()
+            ), pluginModule { File(DesktopPaths.dataDir, "plugins") },
             listenTogetherModule(Dispatchers.Main)
         )
     }.koin
@@ -914,6 +919,15 @@ private fun clearStaleFocusedWindow() {
         } catch (e: RuntimeException) {
             AppLogger.w("Main", "清理过期焦点引用失败：$name", e)
         }
+    }
+}
+
+private fun desktopReleasePlatform(): String {
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    return when {
+        os.contains("win") -> "windows"
+        os.contains("mac") -> "macos"
+        else -> "linux"
     }
 }
 

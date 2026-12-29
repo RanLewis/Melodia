@@ -35,6 +35,7 @@ internal fun UpdateDialog(
     val about = S.settingsDetail.accountAbout
     val d = S.desktop
     val channelSuffix = if (info.isPrerelease) about.betaSuffix else ""
+    val downloadUrl = info.downloadUrl ?: info.releasePageUrl
     DesktopDialog(
         title = about.updateFoundTitle(info.versionName, channelSuffix),
         onDismiss = onHide,
@@ -45,8 +46,8 @@ internal fun UpdateDialog(
             DialogButton(about.updateLater, onDismiss)
             DialogButton(about.updateGoDownload, primary = true, onClick = {
                 when {
-                    openInBrowser(info.releasePageUrl) -> onHide()
-                    copyTextToClipboard(info.releasePageUrl) -> onMessage(d.updateReleaseLinkCopiedToast)
+                    openInBrowser(downloadUrl) -> onHide()
+                    copyTextToClipboard(downloadUrl) -> onMessage(d.updateReleaseLinkCopiedToast)
                     else -> onMessage(d.updateOpenBrowserFallbackToast)
                 }
             })

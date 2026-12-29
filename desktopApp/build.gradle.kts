@@ -342,6 +342,9 @@ compose.desktop {
         jvmArgs("-XX:ParallelGCThreads=4", "-XX:ConcGCThreads=1", "-XX:CICompilerCount=4")
         // 主窗口销毁后需反射清理 AWT 残留的焦点窗口引用
         jvmArgs("--add-opens=java.desktop/java.awt=ALL-UNNAMED")
+        // 自建更新源软件级凭据：由 CI 从 Secrets 注入，缺省时客户端自动回退原 GitHub Release 更新
+        val melodyReleaseKey = (project.findProperty("melodyReleaseKey") as String?).orEmpty()
+        if (melodyReleaseKey.isNotBlank()) jvmArgs("-Dmelodia.release.key=$melodyReleaseKey")
         // 启动时反射设置 X11 WM_CLASS；Windows 版 JDK 无此包
         if (isLinux) jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         if (isMacOs) jvmArgs("-Dapple.awt.application.appearance=system", "-Dapple.laf.useScreenMenuBar=true")

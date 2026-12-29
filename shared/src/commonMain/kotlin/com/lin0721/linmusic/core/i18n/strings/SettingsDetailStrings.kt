@@ -539,6 +539,11 @@ interface SettingsAccountAboutStrings {
     val updateEmptyNotes: String
     val updateManualGithubToast: String
     val updateGoDownload: String
+    val updateInstallDirectly: String
+    val updateOpenBrowser: String
+    val updateDownloading: String
+    val updateDownloadFailed: String
+    val updateChecksumFailed: String
     val updateIgnoreVersion: String
     val updateLater: String
 

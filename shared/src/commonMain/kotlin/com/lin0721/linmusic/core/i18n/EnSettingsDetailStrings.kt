@@ -592,6 +592,11 @@ internal val EnSettingsDetailStrings: SettingsDetailStrings = object : SettingsD
         override val updateEmptyNotes = "No release notes provided"
         override val updateManualGithubToast = "Unable to open browser; please visit GitHub Releases manually"
         override val updateGoDownload = "Download"
+        override val updateInstallDirectly = "Download & Install"
+        override val updateOpenBrowser = "Browser Download"
+        override val updateDownloading = "Downloading %d%%"
+        override val updateDownloadFailed = "Download failed; retry or use browser"
+        override val updateChecksumFailed = "Checksum mismatch; package removed"
         override val updateIgnoreVersion = "Ignore Version"
         override val updateLater = "Later"
 

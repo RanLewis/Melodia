@@ -139,7 +139,12 @@ class MelodiaApplication : Application() {
             androidContext(this@MelodiaApplication)
             modules(
                 networkModule, localModule, repositoryModule, kugouModule, melodyModule, platformRouterModule, sourceModule, lxPluginModule, viewModelModule, playerModule,
-                updateModule(BuildConfig.VERSION_CODE), downloadModule, localMusicModule, recognitionModule,
+                updateModule(
+                    currentVersionCode = BuildConfig.VERSION_CODE,
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    releaseKey = BuildConfig.MELODY_RELEASE_KEY,
+                    platform = "android"
+                ), downloadModule, localMusicModule, recognitionModule,
                 pluginModule { File(androidContext().filesDir, "plugins") },
                 listenTogetherModule(Dispatchers.Main), widgetModule
             )

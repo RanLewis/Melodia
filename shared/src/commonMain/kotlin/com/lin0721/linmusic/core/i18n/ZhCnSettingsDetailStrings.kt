@@ -592,6 +592,11 @@ internal val ZhCnSettingsDetailStrings: SettingsDetailStrings = object : Setting
         override val updateEmptyNotes = "暂无更新说明"
         override val updateManualGithubToast = "无法打开浏览器，请手动访问 GitHub 发布页"
         override val updateGoDownload = "前往下载"
+        override val updateInstallDirectly = "下载并安装"
+        override val updateOpenBrowser = "浏览器下载"
+        override val updateDownloading = "下载中 %d%%"
+        override val updateDownloadFailed = "下载失败，请重试或用浏览器下载"
+        override val updateChecksumFailed = "文件校验失败，已删除安装包"
         override val updateIgnoreVersion = "忽略此版本"
         override val updateLater = "稍后"
 

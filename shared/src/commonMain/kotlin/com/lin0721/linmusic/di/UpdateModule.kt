@@ -3,6 +3,7 @@ package com.lin0721.linmusic.di
 import com.lin0721.linmusic.core.AppEnvironment
 import com.lin0721.linmusic.core.update.UpdateChecker
 import com.lin0721.linmusic.core.update.data.GithubReleaseApi
+import com.lin0721.linmusic.core.update.data.MelodyReleaseApi
 import com.lin0721.linmusic.core.update.data.UpdateRepository
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -23,7 +24,12 @@ private const val GITHUB_CLIENT = "github"
  *
  * GitHub API 与网易业务网络隔离，不经过加密拦截器；currentVersionCode 为 null 表示开发构建
  */
-fun updateModule(currentVersionCode: Int?): Module = module {
+fun updateModule(
+    currentVersionCode: Int?,
+    currentVersionName: String = "",
+    releaseKey: String = "",
+    platform: String = ""
+): Module = module {
 
     single(named(GITHUB_CLIENT)) {
         OkHttpClient.Builder()
@@ -49,6 +55,13 @@ fun updateModule(currentVersionCode: Int?): Module = module {
 
     single<GithubReleaseApi> { get<Retrofit>(named(GITHUB_CLIENT)).create(GithubReleaseApi::class.java) }
 
-    single { UpdateRepository(get()) }
+    single {
+        UpdateRepository(
+            api = get(),
+            releaseApi = MelodyReleaseApi(releaseKey, platform)
+                .takeIf { releaseKey.isNotBlank() && platform.isNotBlank() },
+            currentVersionName = currentVersionName
+        )
+    }
     single { UpdateChecker(updateRepository = get(), settingsPreferences = get(), currentVersionCode = currentVersionCode) }
 }
