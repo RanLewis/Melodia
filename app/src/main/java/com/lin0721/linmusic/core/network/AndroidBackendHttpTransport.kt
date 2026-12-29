@@ -61,8 +61,7 @@ class AndroidBackendHttpTransport(
                         override fun onRequestFinished(info: RequestFinishedInfo) {
                             recordCronetRequest(info)
                         }
-                    },
-                    executor
+                    }
                 )
                 cronet
             }.onFailure { e ->
@@ -88,8 +87,11 @@ class AndroidBackendHttpTransport(
                     }
                 )
             val ttfbMs = metrics?.ttfbMs ?: -1L
-            val connMs = if (metrics?.connectStart != null && metrics.connectEnd != null) {
-                (metrics.connectEnd.time - metrics.connectStart.time).coerceAtLeast(0L)
+            val connectStart = metrics?.connectStart
+            val connectEnd = metrics?.connectEnd
+            val sendingStart = metrics?.sendingStart
+            val connMs = if (connectStart != null && connectEnd != null) {
+                (connectEnd.time - connectStart.time).coerceAtLeast(0L)
             } else {
                 0L
             }
@@ -97,8 +99,8 @@ class AndroidBackendHttpTransport(
             // 据此作为「疑似 0-RTT」的近似判据（Java API 不直接暴露 early_data_accepted）。
             val zeroRtt = ok && proto == "h3" && metrics != null &&
                 !metrics.socketReused &&
-                metrics.sendingStart != null && metrics.connectEnd != null &&
-                metrics.sendingStart.before(metrics.connectEnd)
+                sendingStart != null && connectEnd != null &&
+                sendingStart.before(connectEnd)
 
             HttpStatsLogger.record(
                 HttpStatsLogger.Entry(
