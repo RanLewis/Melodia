@@ -95,6 +95,14 @@ def obtain_oidc_jwt() -> str:
     return value
 
 
+def obtain_ci_credential() -> str:
+    """Codemagic 等无 GitHub OIDC 的 CI 用 RELEASE_CI_KEY，否则走 Actions OIDC JWT。"""
+    key = os.environ.get("RELEASE_CI_KEY", "").strip()
+    if key:
+        return key
+    return obtain_oidc_jwt()
+
+
 def publish_one(platform: str, file_path: Path, version: str, jwt: str) -> dict:
     if not file_path.is_file():
         raise PublishError(f"{platform} 包不存在: {file_path}")
@@ -161,9 +169,9 @@ def main() -> int:
             print(f"name={version}")
             print(f"code={code}")
             return 0
-        jwt = obtain_oidc_jwt()
-        publish_one("android", args.android, version, jwt)
-        publish_one("windows", args.windows, version, jwt)
+        credential = obtain_ci_credential()
+        publish_one("android", args.android, version, credential)
+        publish_one("windows", args.windows, version, credential)
         print(f"[release] 双端 v{version} 发布完成", flush=True)
         return 0
     except PublishError as exc:
