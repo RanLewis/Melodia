@@ -193,7 +193,6 @@ class SettingsPreferences(
         // 启动时自动检查更新，默认 true
         private val KEY_AUTO_CHECK_UPDATE = booleanPreferencesKey("auto_check_update")
         // 是否接收测试版（beta/rc）更新推送，默认 false 只接收正式版
-        private val KEY_ALLOW_PRERELEASE_CHANNEL = booleanPreferencesKey("allow_prerelease_channel")
         // 界面过渡动画开关，默认 true；不影响歌词与音频淡入淡出
         private val KEY_UI_ANIMATIONS_ENABLED = booleanPreferencesKey("ui_animations_enabled")
         // 预见式返回动画开关，默认 false
@@ -952,16 +951,6 @@ class SettingsPreferences(
         }
     }
 
-    // 接收测试版更新通道 Flow
-    val allowPrereleaseChannel: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_ALLOW_PRERELEASE_CHANNEL] ?: false
-    }
-
-    suspend fun saveAllowPrereleaseChannel(enabled: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[KEY_ALLOW_PRERELEASE_CHANNEL] = enabled
-        }
-    }
 
     // Melody 自建后端 HTTP 统计日志开关 Flow
     val melodyHttpStatsEnabled: Flow<Boolean> = dataStore.data.map { prefs ->

@@ -1,6 +1,6 @@
 package com.lin0721.linmusic.core.update.domain
 
-// tag_name → versionCode 的推导，算法必须与 .github/workflows/release.yml 的 shell 逻辑保持一致，
+// 版本名 → versionCode 的推导，算法必须与 gradle.properties 及发布脚本的计算公式保持一致，
 // 否则客户端判断的"有无更新"会跟 CI 实际打出来的包版本号对不上
 object VersionCodeResolver {
 

@@ -506,8 +506,6 @@ interface SettingsAccountAboutStrings {
     val checkUpdateSubtitle: String
     val autoCheckUpdateTitle: String
     val autoCheckUpdateSubtitle: String
-    val prereleaseChannelTitle: String
-    val prereleaseChannelSubtitle: String
     val aboutIntro: String
     val projectUrlTitle: String
     val qqGroupTitle: String
@@ -537,7 +535,7 @@ interface SettingsAccountAboutStrings {
     // 更新横幅与弹窗
     val updateBannerSubtitle: String
     val updateEmptyNotes: String
-    val updateManualGithubToast: String
+    val updateOpenBrowserFailedToast: String
     val updateGoDownload: String
     val updateInstallDirectly: String
     val updateOpenBrowser: String

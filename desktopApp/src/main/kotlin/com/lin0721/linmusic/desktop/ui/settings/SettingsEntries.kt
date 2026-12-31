@@ -516,7 +516,6 @@ internal fun settingsEntries(
     val failedHotkeys by desktop.failedHotkeys.collectAsState()
     val mediaSessionAvailable by desktop.mediaSessionAvailable.collectAsState()
     val autoCheckUpdate by common.autoCheckUpdateEnabled.collectAsState()
-    val allowPrerelease by common.allowPrereleaseChannel.collectAsState()
     val availableUpdate by updateChecker.availableUpdate.collectAsState()
 
     val customDownloadFolder = downloadFolder?.takeIf { it.isNotBlank() }
@@ -1616,15 +1615,6 @@ internal fun settingsEntries(
                 keywords = listOf(S.settingsDetail.playbackDownload.ffmpegButtonUpdate, S.settingsDetail.plugins.upgradeButton, S.desktop.renderBackendAuto)
             ) {
                 SettingSwitch(autoCheckUpdate, onChange = common::updateAutoCheckUpdateEnabled)
-            }
-        )
-        add(
-            rowEntry(
-                "allowPrerelease", SettingsCategory.About, S.settingsDetail.accountAbout.prereleaseChannelTitle,
-                subtitle = S.settingsDetail.accountAbout.prereleaseChannelSubtitle,
-                keywords = listOf(S.settingsDetail.playbackDownload.ffmpegButtonUpdate, S.desktop.kwBetaLabel, S.desktop.kwPreRelease, "beta", "rc")
-            ) {
-                SettingSwitch(allowPrerelease, onChange = common::updateAllowPrereleaseChannel)
             }
         )
     }

@@ -88,7 +88,6 @@ fun AboutSettingsView(viewModel: SettingsViewModel) {
         item {
             val updateChecker: UpdateChecker = koinInject()
             val autoCheckUpdateEnabled by viewModel.autoCheckUpdateEnabled.collectAsStateWithLifecycle()
-            val allowPrereleaseChannel by viewModel.allowPrereleaseChannel.collectAsStateWithLifecycle()
 
             SettingsGroupCard(sectionTitles[0]) {
                 SettingsRow(
@@ -102,13 +101,6 @@ fun AboutSettingsView(viewModel: SettingsViewModel) {
                     subtitle = accountAbout.autoCheckUpdateSubtitle,
                     checked = autoCheckUpdateEnabled,
                     onCheckedChange = { viewModel.updateAutoCheckUpdateEnabled(it) }
-                )
-                HorizontalDivider(color = MelodiaColors.Divider)
-                SettingsSwitchRow(
-                    title = accountAbout.prereleaseChannelTitle,
-                    subtitle = accountAbout.prereleaseChannelSubtitle,
-                    checked = allowPrereleaseChannel,
-                    onCheckedChange = { viewModel.updateAllowPrereleaseChannel(it) }
                 )
             }
         }

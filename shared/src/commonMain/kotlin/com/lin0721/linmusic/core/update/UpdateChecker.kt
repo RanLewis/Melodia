@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "UpdateChecker"
 
-// 更新检查的全局状态持有者；只负责发现新版本，下载交给发布页
+// 更新检查的全局状态持有者；只负责从自建更新源发现新版本，下载由各端使用签名下载链完成
 // currentVersionCode 为 null 表示开发构建，不参与版本比较
 class UpdateChecker(
     private val updateRepository: UpdateRepository,
@@ -57,8 +57,7 @@ class UpdateChecker(
             }
             if (!manual && !settingsPreferences.autoCheckUpdateEnabled.first()) return@launch
 
-            val allowPrerelease = settingsPreferences.allowPrereleaseChannel.first()
-            updateRepository.fetchLatestUpdate(versionCode, allowPrerelease)
+            updateRepository.fetchLatestUpdate(versionCode)
                 .onSuccess { info ->
                     if (info == null) {
                         _availableUpdate.value = null

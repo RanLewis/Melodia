@@ -369,8 +369,8 @@ internal object ZhCnDesktopStrings : DesktopStrings {
     override val themeCustomEditTooltip = "自定义 · 点角标修改"
     override val themeColorHexLabel = "十六进制"
     override val updateViewNewVersionButton = "查看新版本"
-    override val updateReleaseLinkCopiedToast = "无法打开浏览器，已复制发布页链接"
-    override val updateOpenBrowserFallbackToast = "无法打开浏览器，请手动访问 GitHub 发布页"
+    override val updateReleaseLinkCopiedToast = "无法打开浏览器，已复制下载链接"
+    override val updateOpenBrowserFallbackToast = "无法打开浏览器，请手动复制下载链接"
 
     override val nowPlayingTitle = "正在播放"
     override val showNowPlayingTooltip = "显示“正在播放”"

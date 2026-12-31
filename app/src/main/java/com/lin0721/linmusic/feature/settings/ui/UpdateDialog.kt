@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "UpdateDialog"
 private const val CHECKSUM_ERROR = "checksum mismatch"
 
-// 全局更新弹窗：自建更新源支持应用内下载 + sha256 校验 + 安装；GitHub 回退链路仍跳发布页
+// 全局更新弹窗：自建更新源应用内下载 + sha256 校验 + 安装，浏览器下载也指向同一签名下载链
 @Composable
 fun UpdateDialog(
     info: UpdateInfo,
@@ -61,35 +61,29 @@ fun UpdateDialog(
     var progress by remember { mutableIntStateOf(0) }
 
     val openInBrowser: () -> Unit = {
-        val url = info.downloadUrl ?: info.releasePageUrl
-        runCatching { uriHandler.openUri(url) }
+        runCatching { uriHandler.openUri(info.downloadUrl) }
             .onSuccess { onHide() }
             .onFailure { e ->
-                AppLogger.e(TAG, "打开发布页失败", e)
-                ToastManager.showToast(aa.updateManualGithubToast)
+                AppLogger.e(TAG, "打开下载链接失败", e)
+                ToastManager.showToast(aa.updateOpenBrowserFailedToast)
             }
     }
 
     val downloadAndInstall: () -> Unit = {
-        val url = info.downloadUrl
-        if (url.isNullOrBlank()) {
-            openInBrowser()
-        } else {
-            downloading = true
-            progress = 0
-            scope.launch {
-                try {
-                    val file = downloadAndVerify(context, info) { progress = it }
-                    installApk(context, file)
-                    onHide()
-                } catch (e: Exception) {
-                    AppLogger.e(TAG, "下载更新失败", e)
-                    ToastManager.showToast(
-                        if (e.message == CHECKSUM_ERROR) aa.updateChecksumFailed else aa.updateDownloadFailed
-                    )
-                } finally {
-                    downloading = false
-                }
+        downloading = true
+        progress = 0
+        scope.launch {
+            try {
+                val file = downloadAndVerify(context, info) { progress = it }
+                installApk(context, file)
+                onHide()
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "下载更新失败", e)
+                ToastManager.showToast(
+                    if (e.message == CHECKSUM_ERROR) aa.updateChecksumFailed else aa.updateDownloadFailed
+                )
+            } finally {
+                downloading = false
             }
         }
     }
@@ -97,8 +91,7 @@ fun UpdateDialog(
     AlertDialog(
         onDismissRequest = onHide,
         title = {
-            val channelSuffix = if (info.isPrerelease) aa.betaSuffix else ""
-            Text(aa.updateFoundTitle(info.versionName, channelSuffix), color = MelodiaColors.TextPrimary, fontWeight = FontWeight.Bold)
+            Text(aa.updateFoundTitle(info.versionName, ""), color = MelodiaColors.TextPrimary, fontWeight = FontWeight.Bold)
         },
         text = {
             Text(
@@ -117,11 +110,7 @@ fun UpdateDialog(
                 enabled = !downloading
             ) {
                 Text(
-                    text = when {
-                        downloading -> aa.updateDownloading.format(progress)
-                        info.downloadUrl != null -> aa.updateInstallDirectly
-                        else -> aa.updateGoDownload
-                    },
+                    text = if (downloading) aa.updateDownloading.format(progress) else aa.updateInstallDirectly,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
@@ -136,11 +125,9 @@ fun UpdateDialog(
                 MelodiaTextButton(onClick = onDismiss) {
                     Text(aa.updateLater, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                 }
-                if (info.downloadUrl != null) {
-                    Spacer(modifier = Modifier.width(2.dp))
-                    MelodiaTextButton(onClick = openInBrowser) {
-                        Text(aa.updateOpenBrowser, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    }
+                Spacer(modifier = Modifier.width(2.dp))
+                MelodiaTextButton(onClick = openInBrowser) {
+                    Text(aa.updateOpenBrowser, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
             }
         },
@@ -154,7 +141,7 @@ private suspend fun downloadAndVerify(
     info: UpdateInfo,
     onProgress: (Int) -> Unit
 ): File = withContext(Dispatchers.IO) {
-    val url = info.downloadUrl ?: throw IllegalStateException("missing downloadUrl")
+    val url = info.downloadUrl
     val dir = File(context.filesDir, "update").apply { if (!exists()) mkdirs() }
     val baseName = (info.sha256?.take(12) ?: info.versionName.filter { it.isLetterOrDigit() || it == '.' }) + ".apk"
     val file = File(dir, baseName)

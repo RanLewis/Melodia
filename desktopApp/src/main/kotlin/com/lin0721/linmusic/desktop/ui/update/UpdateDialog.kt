@@ -23,7 +23,7 @@ import java.net.URI
 
 private const val TAG = "UpdateDialog"
 
-// 发现新版本弹窗：展示更新日志，"前往下载"打开该版本的 GitHub 发布页
+// 发现新版本弹窗：展示更新日志，"前往下载"打开自建更新源返回的签名下载链
 @Composable
 internal fun UpdateDialog(
     info: UpdateInfo,
@@ -34,10 +34,9 @@ internal fun UpdateDialog(
 ) {
     val about = S.settingsDetail.accountAbout
     val d = S.desktop
-    val channelSuffix = if (info.isPrerelease) about.betaSuffix else ""
-    val downloadUrl = info.downloadUrl ?: info.releasePageUrl
+    val downloadUrl = info.downloadUrl
     DesktopDialog(
-        title = about.updateFoundTitle(info.versionName, channelSuffix),
+        title = about.updateFoundTitle(info.versionName, ""),
         onDismiss = onHide,
         width = 440.dp,
         actions = {

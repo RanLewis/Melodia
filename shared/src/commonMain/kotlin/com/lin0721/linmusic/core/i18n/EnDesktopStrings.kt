@@ -377,8 +377,8 @@ internal object EnDesktopStrings : DesktopStrings {
     override val themeCustomEditTooltip = "Custom · Click badge to edit"
     override val themeColorHexLabel = "Hex"
     override val updateViewNewVersionButton = "View Update"
-    override val updateReleaseLinkCopiedToast = "Unable to open browser; release URL copied to clipboard"
-    override val updateOpenBrowserFallbackToast = "Unable to open browser; please visit the GitHub releases page manually"
+    override val updateReleaseLinkCopiedToast = "Unable to open browser; download URL copied to clipboard"
+    override val updateOpenBrowserFallbackToast = "Unable to open browser; please copy the download URL manually"
 
     override val nowPlayingTitle = "Now Playing"
     override val showNowPlayingTooltip = "Show Now Playing"

@@ -1,8 +1,6 @@
 package com.lin0721.linmusic.core.update.data
 
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -10,62 +8,73 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.net.Proxy
 
 class UpdateRepositoryTest {
 
-    private val releasesJson = """
-        [
-          {"tag_name":"v2.0.0-beta.3","body":"beta3","prerelease":true,"html_url":"https://example.com/beta3"},
-          {"tag_name":"v2.1.0","draft":true,"html_url":"https://example.com/draft"},
-          {"tag_name":"nightly","html_url":"https://example.com/nightly"},
-          {"tag_name":"v1.13.0","body":"stable","html_url":"https://example.com/stable"},
-          {"tag_name":"v1.12.1","html_url":""}
-        ]
-    """.trimIndent()
-
-    private fun withRepository(body: String, block: suspend (UpdateRepository) -> Unit) = runTest {
+    private fun withRepository(
+        body: String,
+        code: Int = 200,
+        block: suspend (UpdateRepository, MockWebServer) -> Unit
+    ) = runTest {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(body))
-            val json = Json { ignoreUnknownKeys = true }
-            val api = Retrofit.Builder()
-                .baseUrl(server.url("/"))
-                .client(OkHttpClient())
-                .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-                .build()
-                .create(GithubReleaseApi::class.java)
-            block(UpdateRepository(api))
+            server.enqueue(MockResponse().setResponseCode(code).setBody(body))
+            val api = MelodyReleaseApi(
+                releaseKey = "test-release-key",
+                platform = "android",
+                baseUrl = server.url("/api/releases").toString().trimEnd('/'),
+                client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build()
+            )
+            block(UpdateRepository(releaseApi = api, currentVersionName = "1.3.5"), server)
         }
     }
 
     @Test
-    fun `正式版渠道忽略预发布与草稿`() = withRepository(releasesJson) { repo ->
-        val info = repo.fetchLatestUpdate(currentVersionCode = 1120199, allowPrerelease = false).getOrThrow()
-        assertEquals("v1.13.0", info?.versionName)
-        assertEquals("https://example.com/stable", info?.releasePageUrl)
+    fun `自建源返回更新时解包并使用签名下载链`() = withRepository(
+        """
+        {"code":200,"data":{
+          "app":"melodia","platform":"android","currentVersion":"1.3.5","latestVersion":"1.3.6",
+          "updateAvailable":true,"forceUpdate":false,"fileName":"Melodia-v1.3.6-release.apk",
+          "size":13928186,"sha256":"a0f0b3a3c76ee349",
+          "downloadUrl":"https://r2.example.com/signed","downloadExpiresAt":9999999999
+        },"message":"ok"}
+        """.trimIndent()
+    ) { repo, server ->
+        val info = repo.fetchLatestUpdate(currentVersionCode = 1030599).getOrThrow()
+        assertEquals("1.3.6", info?.versionName)
+        assertEquals("https://r2.example.com/signed", info?.downloadUrl)
+        assertEquals("a0f0b3a3c76ee349", info?.sha256)
+        assertEquals(13928186L, info?.size)
+        val request = server.takeRequest()
+        assertEquals("/api/releases/check", request.path)
+        assertEquals("test-release-key", request.getHeader(MELODY_RELEASE_KEY_HEADER))
     }
 
     @Test
-    fun `预发布渠道取版本号最大的一条`() = withRepository(releasesJson) { repo ->
-        val info = repo.fetchLatestUpdate(currentVersionCode = 1130099, allowPrerelease = true).getOrThrow()
-        assertEquals("v2.0.0-beta.3", info?.versionName)
-        assertTrue(info?.isPrerelease == true)
+    fun `已是最新版时返回空`() = withRepository(
+        """{"code":200,"data":{"updateAvailable":false,"latestVersion":"1.3.5"},"message":"ok"}"""
+    ) { repo, _ ->
+        assertNull(repo.fetchLatestUpdate(currentVersionCode = 1030599).getOrThrow())
     }
 
     @Test
-    fun `当前版本不低于最新版时无更新`() = withRepository(releasesJson) { repo ->
-        assertNull(repo.fetchLatestUpdate(currentVersionCode = 1130099, allowPrerelease = false).getOrThrow())
+    fun `后端 HTTP 错误时返回失败`() = withRepository(
+        """{"code":401,"message":"invalid key"}""",
+        code = 401
+    ) { repo, _ ->
+        assertTrue(repo.fetchLatestUpdate(currentVersionCode = 1030599).isFailure)
     }
 
     @Test
-    fun `html_url为空时拼接tag页地址`() = withRepository("""[{"tag_name":"v1.12.1","html_url":""}]""") { repo ->
-        val info = repo.fetchLatestUpdate(currentVersionCode = 1, allowPrerelease = false).getOrThrow()
-        assertEquals("${UpdateRepository.RELEASES_URL}/tag/v1.12.1", info?.releasePageUrl)
+    fun `缺少下载链时视为失败而不是跳发布页`() = withRepository(
+        """{"code":200,"data":{"updateAvailable":true,"latestVersion":"1.3.6","downloadUrl":""},"message":"ok"}"""
+    ) { repo, _ ->
+        assertTrue(repo.fetchLatestUpdate(currentVersionCode = 1030599).isFailure)
     }
 
     @Test
-    fun `响应异常时返回失败结果`() = withRepository("not json") { repo ->
-        assertTrue(repo.fetchLatestUpdate(currentVersionCode = 1, allowPrerelease = true).isFailure)
+    fun `未配置自建源时直接失败不回退其他源`() = runTest {
+        val repo = UpdateRepository(releaseApi = null, currentVersionName = "1.3.5")
+        assertTrue(repo.fetchLatestUpdate(currentVersionCode = 1030599).isFailure)
     }
 }
